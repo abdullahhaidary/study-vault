@@ -1447,7 +1447,6 @@ class _PdfAiMaterialReaderScreenState
         // Edit stays locked on translations; RTL follows the on-screen text
         // (Mental Blueprint originals are already Persian).
         final viewingTranslation = persianStored != null;
-        final bodyStyle = MarkdownStyleSheet.fromTheme(Theme.of(context));
         final usage = aiTokenUsageFromColumns(
           promptTokens: selected.promptTokens,
           completionTokens: selected.completionTokens,
@@ -1527,8 +1526,6 @@ class _PdfAiMaterialReaderScreenState
                                     ),
                                     child: StudyMarkdown(
                                       data: markdownChunks[index],
-                                      selectable: false,
-                                      styleSheet: bodyStyle,
                                     ),
                                   ),
                                 );

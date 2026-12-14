@@ -275,7 +275,6 @@ class _ImageStudyScreenState extends ConsumerState<ImageStudyScreen> {
                   const <LessonMaterial>[])
               .where((material) => isImageMimeType(material.mimeType))
               .toList();
-    final imageIndex = images.indexWhere((image) => image.id == resourceId);
     final annotate = ref.watch(addPinModeProvider(resourceId));
     final displayMode = ref.watch(pinDisplayModeProvider(resourceId));
     final pinsAsync = ref.watch(studyPinsForResourceProvider(resourceId));
@@ -399,30 +398,34 @@ class _ImageStudyScreenState extends ConsumerState<ImageStudyScreen> {
               ],
             ),
           ),
-          if (images.length > 1 && imageIndex >= 0)
-            SafeArea(
-              top: false,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    tooltip: 'Previous image',
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: imageIndex > 0
-                        ? () => _changeImage(images, -1)
-                        : null,
-                  ),
-                  Text('${imageIndex + 1} of ${images.length}'),
-                  IconButton(
-                    tooltip: 'Next image',
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: imageIndex + 1 < images.length
-                        ? () => _changeImage(images, 1)
-                        : null,
-                  ),
-                ],
-              ),
-            ),
+          _buildImageNavigation(images),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildImageNavigation(List<LessonMaterial> images) {
+    final index = images.indexWhere((image) => image.id == _resourceId);
+    if (images.length < 2 || index < 0) return const SizedBox.shrink();
+
+    return SafeArea(
+      top: false,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            tooltip: 'Previous image',
+            icon: const Icon(Icons.chevron_left),
+            onPressed: index > 0 ? () => _changeImage(images, -1) : null,
+          ),
+          Text('${index + 1} of ${images.length}'),
+          IconButton(
+            tooltip: 'Next image',
+            icon: const Icon(Icons.chevron_right),
+            onPressed: index < images.length - 1
+                ? () => _changeImage(images, 1)
+                : null,
+          ),
         ],
       ),
     );

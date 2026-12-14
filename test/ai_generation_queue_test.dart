@@ -7,9 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:study_vault/core/database/app_database.dart';
 import 'package:study_vault/core/database/database_provider.dart';
+import 'package:study_vault/features/ai_assistant/data/ai_model_catalog_providers.dart';
+import 'package:study_vault/features/ai_assistant/data/ai_providers.dart';
+import 'package:study_vault/features/ai_assistant/data/ai_settings_store.dart';
 import 'package:study_vault/features/ai_assistant/domain/ai_execution_selection.dart';
 import 'package:study_vault/features/ai_assistant/domain/ai_models.dart';
 import 'package:study_vault/features/ai_assistant/domain/ai_provider.dart';
+import 'package:study_vault/features/ai_assistant/domain/ai_selectable_model.dart';
+import 'package:study_vault/features/ai_assistant/services/fake_ai_service.dart';
 import 'package:study_vault/features/ai_generation_queue/data/ai_generation_job_repository.dart';
 import 'package:study_vault/features/ai_generation_queue/data/ai_generation_providers.dart';
 import 'package:study_vault/features/ai_generation_queue/domain/ai_generation_models.dart';
@@ -19,6 +24,7 @@ import 'package:study_vault/features/ai_generation_queue/services/ai_generation_
 import 'package:study_vault/features/ai_generation_queue/services/ai_generation_runner.dart';
 import 'package:study_vault/features/ai_generation_queue/services/pdf_material_generation_runner.dart';
 import 'package:study_vault/features/ai_questions/domain/question_source.dart';
+import 'package:study_vault/features/pdf_ai_materials/data/pdf_ai_material_providers.dart';
 import 'package:study_vault/features/pdf_ai_materials/domain/pdf_ai_material_models.dart';
 import 'package:study_vault/features/pdf_ai_materials/presentation/pdf_ai_queue_actions.dart';
 import 'package:study_vault/features/pdf_ai_materials/services/pdf_ai_material_service.dart';
@@ -392,6 +398,81 @@ void main() {
     expect(raw, isNot(contains('sk-')));
     expect(json['v'], 1);
     expect(json.keys, isNot(contains('apiKey')));
+  });
+
+  testWidgets('generation waits for an explicit model choice', (tester) async {
+    final harness = await _Harness.scripted();
+    addTearDown(harness.close);
+    final settings = MemoryAiSettingsStore();
+    await settings.setPrivacyConsentAccepted(true);
+    final model = testDeepSeekSelection();
+    Future<void>? submission;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(harness.db),
+          aiGenerationCoordinatorProvider.overrideWithValue(
+            harness.coordinator,
+          ),
+          aiSettingsStoreProvider.overrideWithValue(settings),
+          aiServiceProvider.overrideWithValue(FakeAiService()),
+          aiEndpointProfilesProvider.overrideWith((ref) async => []),
+          refreshingModelProfilesProvider.overrideWith(
+            (ref) => Stream.value({}),
+          ),
+          pdfAiAlsoPersianProvider.overrideWith((ref) async => false),
+          availableAiModelsProvider.overrideWith(
+            (ref, constraints) async => [
+              AiSelectableModel(
+                id: model.requestedModelId,
+                displayName: 'Test DeepSeek model',
+                description: '',
+                recommended: false,
+                group: '',
+                provider: model.provider,
+              ),
+            ],
+          ),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => TextButton(
+                onPressed: () {
+                  submission = pickAndEnqueuePdfMaterialGeneration(
+                    context: context,
+                    ref: ref,
+                    materialId: 'pdf',
+                    title: 'Lecture',
+                    filePath: '/tmp/test.pdf',
+                    type: PdfAiMaterialType.summary,
+                  );
+                },
+                child: const Text('Generate'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    expect(find.text('Generate with'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => submission!);
+    expect(harness.coordinator.current, isEmpty);
+
+    await tester.tap(find.text('Generate'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Test DeepSeek model'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() => submission!);
+    final job = harness.coordinator.current.single;
+    expect(job.requestedModelId, model.requestedModelId);
+    expect(job.resolvedModelId, model.resolvedModelId);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('a job keeps running after its screen is disposed', (

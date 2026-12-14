@@ -6,11 +6,6 @@ import 'package:intl/intl.dart';
 import '../../../core/widgets/transient_snack_bar.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_spacing.dart';
-import '../../ai_assistant/data/ai_providers.dart';
-import '../../ai_assistant/domain/ai_actions.dart';
-import '../../ai_assistant/domain/ai_execution_selection.dart';
-import '../../ai_assistant/presentation/ai_assistant_controller.dart';
-import '../../ai_assistant/presentation/widgets/ai_model_picker.dart';
 import '../../reference_books/presentation/lecture_book_links.dart';
 import '../data/pdf_ai_material_providers.dart';
 import '../data/pdf_ai_preferred_store.dart';
@@ -118,34 +113,13 @@ class _PdfAiMaterialsSheetState extends ConsumerState<PdfAiMaterialsSheet> {
 
   Future<void> _generate(PdfAiMaterialType type) async {
     if (_isActive(type)) return;
-
-    if (!await AiAssistantController.ensureReady(context, ref)) return;
-    if (!mounted) return;
-    var selection = await AiExecutionSelection.fromGlobal(
-      ref.read(aiSettingsStoreProvider),
-      action: AiStudyAction.customPrompt,
-    );
-    if (!mounted) return;
-    selection =
-        await showAiModelSelector(
-          context,
-          selected: selection,
-          action: AiStudyAction.customPrompt,
-          title: 'Generate with',
-        ) ??
-        selection;
-
-    final alsoPersian = ref.read(pdfAiAlsoPersianProvider).valueOrNull ?? false;
-    if (!mounted) return;
-    await enqueuePdfMaterialGeneration(
+    await pickAndEnqueuePdfMaterialGeneration(
       context: context,
       ref: ref,
       materialId: widget.materialId,
       title: widget.title,
       filePath: widget.filePath,
       type: type,
-      selection: selection,
-      translateToPersian: alsoPersian,
     );
   }
 

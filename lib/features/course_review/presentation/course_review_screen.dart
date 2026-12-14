@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/export/download_document_button.dart';
@@ -132,12 +131,7 @@ class _ReviewBody extends ConsumerWidget {
                     ),
                   ],
                   const SizedBox(height: AppSpacing.sm),
-                  SelectionArea(
-                    child: StudyMarkdown(
-                      data: document.content,
-                      styleSheet: MarkdownStyleSheet.fromTheme(theme),
-                    ),
-                  ),
+                  SelectionArea(child: StudyMarkdown(data: document.content)),
                 ],
                 const SizedBox(height: AppSpacing.lg),
                 Text('Lectures', style: theme.textTheme.titleLarge),

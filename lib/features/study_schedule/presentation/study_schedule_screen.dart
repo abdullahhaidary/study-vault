@@ -389,17 +389,7 @@ class ScheduleEntryTile extends StatelessWidget {
           : () => Navigator.of(
               context,
             ).pushNamed(AppRoutes.lessonDetails, arguments: entry.lessonId),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (due)
-            FilledButton.tonal(
-              onPressed: () => openScheduleReview(context, entry.lessonId),
-              child: const Text('Review'),
-            ),
-          ScheduleEntryMenu(entry: entry),
-        ],
-      ),
+      trailing: ScheduleEntryActions(entry: entry, due: due),
     );
   }
 }

@@ -5,8 +5,8 @@ Refactor one small part at a time. Reuse the components StudyDesk already has, t
 ## Current progress
 
 - **Baseline** — Review navigation, summary labels, and Advanced Settings were reorganized. That work is separate from the component refactors below.
-- **Next** — K. Review the image reader’s page counter and navigation controls.
-- **Progress** — 8 completed, 2 skipped, 16 pending. All unchecked entries are proposals. If inspection shows a shared component would make the callers harder to read, mark the entry **skipped** and record why.
+- **Next** — P. Compare how the AI materials sheet and panel copy instructions.
+- **Progress** — 13 completed, 2 skipped, 11 pending. All unchecked entries are proposals. If inspection shows a shared component would make the callers harder to read, mark the entry **skipped** and record why.
 
 ## How to work through one item
 
@@ -39,16 +39,16 @@ Test filenames below are relative to `test/`.
 | [x] H. Review links (skipped) | Both readers use `openReviewSetup`. Their entries are available without waiting for a pin count, while `ReviewEntryButton` depends on the count. | `study_review_test.dart`, `image_gallery_test.dart` |
 | [x] I. Bookmark actions (skipped) | The lesson PDF dock toggles bookmarks and shows their current state. The book reader adds a bookmark from an app-bar action. | `reference_books_test.dart`, `pdf_study_dock_test.dart` |
 | [x] J. Download actions | Use `DownloadDocumentButton` in the Full Note screen with the existing Markdown request. | `document_download_test.dart`, `reference_books_test.dart`, `study_pin_editor_reader_test.dart` (Full Note export case) |
-| [ ] K. Image navigation | Keep the current image position, previous and next buttons, and counter together in the image reader. Preserve swipe, zoom, annotation, and missing-file behavior. | `image_gallery_test.dart` |
-| [ ] L. Reading positions | Compare save and restore in the PDF and Markdown readers against `reading_positions.dart`. Reuse storage code where it fits and keep each reader’s viewport or scroll logic local. | `pdf_reader_position_test.dart`, `markdown_study_screen_test.dart`, `reading_positions_test.dart` |
-| [ ] M. Review actions | Compare the schedule’s lesson-row actions with those in the lesson schedule tile. Reuse `schedule_actions.dart` for matching operations and preserve the existing dates and ratings. | `study_schedule_screen_test.dart`, `study_schedule_test.dart` |
-| [ ] N. Markdown rendering | Compare one Markdown rendering path in Course Review with the generated-material reader. Reuse the existing renderer where it preserves code, math, charts, and Persian direction. | `course_review_test.dart`, `chart_markdown_test.dart`, `pdf_ai_translation_reader_test.dart` |
+| [x] K. Image navigation | Keep the image counter and previous and next buttons in one method inside the reader. | `image_gallery_test.dart` |
+| [x] L. Reading positions | Verified that PDF and Markdown already share `ReadingPositions` and keep viewport and scroll restoration in their respective paths. | `pdf_reader_position_test.dart`, `markdown_study_screen_test.dart`, `reading_positions_test.dart` |
+| [x] M. Review actions | Use `ScheduleEntryActions` for the Review button and menu in both schedule rows and lesson pages. | `study_schedule_screen_test.dart`, `study_schedule_test.dart` |
+| [x] N. Markdown rendering | Let `StudyMarkdown` supply the default style in Course Review and generated document sections. | `course_review_test.dart`, `chart_markdown_test.dart`, `pdf_ai_translation_reader_test.dart` |
 
 ### AI and import
 
 | Item | Small change | Existing check |
 | --- | --- | --- |
-| [ ] O. Material generation | Follow Generate in `PdfAiMaterialsSheet` and `PdfAiMaterialsPanel`. Reuse `pdf_ai_queue_actions.dart` for any remaining shared queue step. Preserve cancellation and the selected model. | `pdf_ai_material_test.dart`, `ai_generation_queue_test.dart` |
+| [x] O. Material generation | Use the same model-picker and queue action in the AI materials sheet and panel. Queue the chosen model only after an explicit selection. | `pdf_ai_material_test.dart`, `ai_generation_queue_test.dart` |
 | [ ] P. Copy instructions | Compare Copy Instruction in the same sheet and panel. Share the operation inside the feature if it really matches and leave placement in each screen. | `pdf_ai_material_test.dart` |
 | [ ] Q. Generated material actions | Compare the two entry points for importing a saved result. Reuse the existing import dialog and keep the chosen material type and version intact. | `pdf_ai_material_test.dart`, `manual_entry_test.dart` |
 | [ ] R. Model selection | Trace one picker caller to the shared model picker and catalog. Remove a redundant selection step only if cancelling still exits and the exact profile and model still reach the request. | `ai_execution_selection_test.dart`, `ai_endpoint_profile_test.dart` |
@@ -81,3 +81,8 @@ Test filenames below are relative to `test/`.
 | 2026-11-18 | H. Review links | Skipped. The readers share the setup launcher and keep their existing entry controls. | Study review and gallery tests passed. |
 | 2026-11-18 | I. Bookmark actions | Skipped. The PDF dock and book app bar have different actions and states. | PDF dock and reference book tests passed. |
 | 2026-11-18 | J. Download actions | `full_explanation_screen.dart` now uses `DownloadDocumentButton`. | Export tests and the new Full Note request check passed. A broader run found two existing pin-editor tests expecting obsolete labels. Across F–J, all 56 focused checks passed and Flutter analysis reported 8 existing informational findings outside the edited files. |
+| 2026-11-18 | K. Image navigation | `image_study_screen.dart` keeps the counter and arrow controls together. | Gallery tests passed, including gestures and skipping missing images. |
+| 2026-11-18 | L. Reading positions | Verified shared storage in the PDF and Markdown readers. | PDF viewport, Markdown scroll, and reading-position store tests passed. |
+| 2026-11-18 | M. Review actions | Schedule and lesson rows use the same action widget in `schedule_actions.dart`. | Schedule UI and scheduling logic tests passed. A separate version-18 migration fixture fails with a duplicate `sort_order` column outside the edited files. |
+| 2026-11-18 | N. Markdown rendering | Course Review and generated document sections use the shared renderer’s default style. | Course Review, chart, and Persian translation reader tests passed. |
+| 2026-11-18 | O. Material generation | Sheet and panel share the model-picker and queue flow in `pdf_ai_queue_actions.dart`. | The regression test verifies dismissal queues nothing and selection records the chosen model. Across K–O, 116 tests passed and Flutter analysis reported 8 existing informational findings outside the edited files. |

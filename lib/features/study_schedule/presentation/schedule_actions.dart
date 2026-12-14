@@ -111,15 +111,16 @@ Future<void> _changeDate(
   }
 }
 
-/// Overflow menu for a scheduled lesson.
-class ScheduleEntryMenu extends ConsumerWidget {
-  const ScheduleEntryMenu({
+class ScheduleEntryActions extends ConsumerWidget {
+  const ScheduleEntryActions({
     super.key,
     required this.entry,
+    required this.due,
     this.showOpenLesson = true,
   });
 
   final ScheduleEntry entry;
+  final bool due;
   final bool showOpenLesson;
 
   Future<void> _onSelected(
@@ -163,33 +164,43 @@ class ScheduleEntryMenu extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return PopupMenuButton<String>(
-      tooltip: 'Schedule options',
-      onSelected: (value) => _onSelected(context, ref, value),
-      itemBuilder: (context) => [
-        if (!entry.paused)
-          const PopupMenuItem(value: 'review', child: Text('Review now')),
-        const PopupMenuItem(value: 'date', child: Text('Change date…')),
-        PopupMenuItem(
-          value: 'pause',
-          child: Text(entry.paused ? 'Resume' : 'Pause'),
-        ),
-        PopupMenuItem(
-          value: 'exam',
-          child: Text(
-            entry.examOn == null
-                ? 'Set ${entry.subjectName} exam date…'
-                : '${entry.subjectName} exam: ${ScheduleDay.short(entry.examOn!)}',
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (due)
+          FilledButton.tonal(
+            onPressed: () => openScheduleReview(context, entry.lessonId),
+            child: const Text('Review'),
           ),
-        ),
-        if (showOpenLesson)
-          const PopupMenuItem(value: 'lesson', child: Text('Open lesson')),
-        PopupMenuItem(
-          value: 'remove',
-          child: Text(
-            'Remove from schedule',
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
+        PopupMenuButton<String>(
+          tooltip: 'Schedule options',
+          onSelected: (value) => _onSelected(context, ref, value),
+          itemBuilder: (context) => [
+            if (!entry.paused)
+              const PopupMenuItem(value: 'review', child: Text('Review now')),
+            const PopupMenuItem(value: 'date', child: Text('Change date…')),
+            PopupMenuItem(
+              value: 'pause',
+              child: Text(entry.paused ? 'Resume' : 'Pause'),
+            ),
+            PopupMenuItem(
+              value: 'exam',
+              child: Text(
+                entry.examOn == null
+                    ? 'Set ${entry.subjectName} exam date…'
+                    : '${entry.subjectName} exam: ${ScheduleDay.short(entry.examOn!)}',
+              ),
+            ),
+            if (showOpenLesson)
+              const PopupMenuItem(value: 'lesson', child: Text('Open lesson')),
+            PopupMenuItem(
+              value: 'remove',
+              child: Text(
+                'Remove from schedule',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          ],
         ),
       ],
     );

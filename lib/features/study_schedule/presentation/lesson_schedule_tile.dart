@@ -42,16 +42,10 @@ class LessonScheduleTile extends ConsumerWidget {
         title: const Text('Study Schedule'),
         subtitle: Text(exam == null ? status : '$status · $exam'),
         onTap: () => StudyScheduleScreen.open(context),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (due)
-              FilledButton.tonal(
-                onPressed: () => openScheduleReview(context, lessonId),
-                child: const Text('Review'),
-              ),
-            ScheduleEntryMenu(entry: entry, showOpenLesson: false),
-          ],
+        trailing: ScheduleEntryActions(
+          entry: entry,
+          due: due,
+          showOpenLesson: false,
         ),
       ),
     );
