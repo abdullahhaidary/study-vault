@@ -76,6 +76,11 @@ class _ProfileCard extends ConsumerWidget {
     final suffix = profile.keySuffix.isEmpty
         ? 'not saved'
         : '••••${profile.keySuffix}';
+    final defaultModel = profile.defaultModelId;
+    final connection = [
+      profile.connectionStatus.label,
+      ?profile.connectionDetail,
+    ].join(' — ');
     final refreshing =
         ref
             .watch(refreshingModelProfilesProvider)
@@ -112,19 +117,15 @@ class _ProfileCard extends ConsumerWidget {
             Text('Key $suffix'),
             Text('Protocol: ${profile.protocol.label}'),
             Text(
-              profile.defaultModelId.isEmpty
+              defaultModel.isEmpty
                   ? 'Default model: not set'
-                  : 'Default model: ${profile.defaultModelId}',
+                  : 'Default model: $defaultModel',
             ),
             Text(
               '${profile.cachedModelIds.length} cached models · ${profile.modelListLabel}',
             ),
             Text('Last refresh: $refreshedLabel'),
-            Text(
-              profile.connectionDetail == null
-                  ? 'Connection: ${profile.connectionStatus.label}'
-                  : 'Connection: ${profile.connectionStatus.label} — ${profile.connectionDetail}',
-            ),
+            Text('Connection: $connection'),
             if (profile.warnsInsecureHttp)
               Text(
                 'This profile uses HTTP on a local address.',
@@ -156,7 +157,7 @@ class _ProfileCard extends ConsumerWidget {
                 ),
                 if (!isGlobalDefault)
                   TextButton(
-                    onPressed: profile.defaultModelId.isEmpty
+                    onPressed: defaultModel.isEmpty
                         ? null
                         : () => _makeGlobal(ref, profile),
                     child: const Text('Use as global default'),

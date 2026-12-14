@@ -10,6 +10,7 @@ import '../../core/database/app_database.dart';
 import '../ai_assistant/services/markdown_to_quill.dart';
 import '../ai_questions/services/pdf_text_extractor.dart';
 import '../course_review/data/course_review_repository.dart';
+import '../lessons/data/material_mime.dart' show videoMimeTypes;
 import '../reference_books/data/book_repository.dart';
 import '../search/data/file_search_indexer.dart';
 import '../search/data/study_search_service.dart';
@@ -39,6 +40,7 @@ class AgentLibraryTools {
     'set_chapter_status',
   };
   static const mimeTypes = {
+    ...videoMimeTypes,
     '.pdf': 'application/pdf',
     '.md': 'text/markdown',
     '.markdown': 'text/markdown',
@@ -148,7 +150,7 @@ class AgentLibraryTools {
     ),
     _tool(
       'attach_file',
-      'Attach a Termux-local PDF, image, Markdown or text file to a lesson (up to 256 MiB). Previews unless apply=true.',
+      'Attach a Termux-local PDF, image, video, Markdown or text file to a lesson (up to 256 MiB). Previews unless apply=true.',
       {'lesson_id': _s, 'path': _s, 'title': _s},
       ['lesson_id', 'path'],
     ),
@@ -560,7 +562,7 @@ class AgentLibraryTools {
         final mime = mimeTypes[ext];
         if (mime == null) {
           throw const FormatException(
-            'Only PDFs, images, Markdown or text files are supported.',
+            'Only PDFs, images, videos, Markdown or text files are supported.',
           );
         }
         final title = a['title'] == null

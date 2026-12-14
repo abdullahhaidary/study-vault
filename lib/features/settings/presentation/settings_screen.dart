@@ -11,12 +11,16 @@ import '../../../core/theme/theme_mode_provider.dart';
 import '../../../core/widgets/content_container.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../../core/widgets/scroll_edge_arrows.dart';
+import '../../ai_assistant/data/ai_providers.dart';
+import '../../ai_assistant/domain/ai_provider.dart';
 import '../../ai_assistant/presentation/ai_cache_diagnostics.dart';
 import '../../ai_assistant/presentation/ai_endpoint_profiles_section.dart';
 import '../../ai_assistant/presentation/ai_settings_section.dart';
 import '../../ai_assistant/presentation/failed_ai_requests_screen.dart';
 import '../../agent_bridge/agent_bridge_section.dart';
+import '../../cloud_account/cloud_account_provider.dart';
 import '../../cloud_account/cloud_account_section.dart';
+import '../../library_accounts/data/library_accounts_controller.dart';
 import '../../library_accounts/presentation/library_accounts_section.dart';
 import '../../manual_entry/presentation/manual_entry_settings_section.dart';
 
@@ -71,7 +75,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final page = AppSpacing.pageInsets(context);
-    final theme = Theme.of(context);
     final advanced = widget.initialSection == 'advanced';
 
     return Scaffold(
@@ -111,27 +114,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ]
                     : [
                         const _AppearanceSection(),
-                        const SizedBox(height: AppSpacing.xl),
-                        const LibraryAccountsSection(),
-                        const SizedBox(height: AppSpacing.xl),
-                        const CloudAccountSection(),
-                        const SizedBox(height: AppSpacing.xl),
-                        KeyedSubtree(
-                          key: _aiKey,
-                          child: const AiSettingsSection(),
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                        const SectionHeader(title: 'Backup & Restore'),
-                        Text(
-                          'Backups are not encrypted. Store them somewhere safe. '
-                          'API keys are never included.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
                         const SizedBox(height: AppSpacing.md),
-                        const _BackupRestoreCard(),
-                        const SizedBox(height: AppSpacing.xl),
+                        _SettingsGroups(
+                          aiKey: _aiKey,
+                          openSection: widget.initialSection,
+                        ),
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.tune),
@@ -151,6 +138,104 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The larger settings areas, each folded into one row that shows what is set
+/// now. The controls themselves are built only when a row is opened.
+class _SettingsGroups extends ConsumerWidget {
+  const _SettingsGroups({required this.aiKey, required this.openSection});
+
+  final GlobalKey aiKey;
+
+  /// `accounts` or `ai` starts with that row open.
+  final String? openSection;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final cloud = ref.watch(cloudAccountProvider);
+    final ai = ref.watch(aiSettingsStateProvider).valueOrNull;
+    final lastBackup = ref.watch(lastBackupInfoProvider).valueOrNull;
+
+    Widget group({
+      required String section,
+      required IconData icon,
+      required String title,
+      required String summary,
+      required List<Widget> children,
+    }) {
+      final open = openSection == section;
+      return ExpansionTile(
+        // A deep link to another section arrives as a rebuild of this same
+        // screen, so the row has to be recreated to open.
+        key: ValueKey('$section-$open'),
+        initiallyExpanded: open,
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis),
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: AppSpacing.md),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        children: children,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        group(
+          section: 'accounts',
+          icon: Icons.people_outline,
+          title: 'Accounts',
+          summary: ref.watch(activeLibraryAccountProvider).name,
+          children: const [LibraryAccountsSection()],
+        ),
+        group(
+          section: 'cloud',
+          icon: Icons.cloud_outlined,
+          title: 'Private Cloud Account',
+          summary: cloud.username == null
+              ? 'Not signed in'
+              : '${cloud.username} • Sync ${cloud.syncEnabled ? 'on' : 'off'}',
+          children: const [CloudAccountSection()],
+        ),
+        KeyedSubtree(
+          key: aiKey,
+          child: group(
+            section: 'ai',
+            icon: Icons.auto_awesome_outlined,
+            title: 'AI Assistant',
+            summary: ai == null
+                ? 'Provider, model, and language'
+                : '${ai.provider.displayName} • '
+                      '${ai.configured ? 'Ready' : 'Not set up'}',
+            children: const [AiSettingsSection()],
+          ),
+        ),
+        group(
+          section: 'backup',
+          icon: Icons.backup_outlined,
+          title: 'Backup & Restore',
+          summary: lastBackup == null
+              ? 'No backup created yet'
+              : 'Last backup ${_formatDateTime(lastBackup.createdAt)}',
+          children: [
+            Text(
+              'Backups are not encrypted. Store them somewhere safe. '
+              'API keys are never included.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            const _BackupRestoreCard(),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -201,7 +286,7 @@ class _BackupRestoreCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final progress = ref.watch(backupUiControllerProvider);
     final lastAsync = ref.watch(lastBackupInfoProvider);
-    final busy = _isBusy(progress.phase);
+    final busy = progress.phase.isBusy;
 
     return Card(
       child: Padding(
@@ -367,7 +452,7 @@ class _ProgressPanel extends StatelessWidget {
           children: [
             Row(
               children: [
-                if (_isBusy(progress.phase))
+                if (progress.phase.isBusy)
                   const SizedBox(
                     width: 18,
                     height: 18,
@@ -401,9 +486,7 @@ class _ProgressPanel extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               LinearProgressIndicator(
-                value: progress.materialsTotal == 0
-                    ? null
-                    : progress.materialsDone / progress.materialsTotal,
+                value: progress.materialsDone / progress.materialsTotal,
               ),
             ],
             if (progress.resultFileName != null) ...[
@@ -423,22 +506,6 @@ class _ProgressPanel extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-bool _isBusy(BackupPhase phase) {
-  switch (phase) {
-    case BackupPhase.preparingDatabase:
-    case BackupPhase.collectingFiles:
-    case BackupPhase.packaging:
-    case BackupPhase.exporting:
-    case BackupPhase.validating:
-    case BackupPhase.restoring:
-      return true;
-    case BackupPhase.idle:
-    case BackupPhase.success:
-    case BackupPhase.error:
-      return false;
   }
 }
 

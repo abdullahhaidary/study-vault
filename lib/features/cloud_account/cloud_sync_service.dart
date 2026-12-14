@@ -312,6 +312,14 @@ class CloudSyncService {
     Directory? work;
 
     try {
+      // Staged files are renamed into place, so this must be a real folder on
+      // the library's drive, not a link to another (or unplugged) one.
+      if (await FileSystemEntity.isLink(recoveryRoot.path)) {
+        throw CloudSyncFailure(
+          'The sync recovery folder is a symbolic link: ${recoveryRoot.path}. '
+          'Replace it with a normal folder, then sync again.',
+        );
+      }
       var state = await info(includeBaseline: false);
       await _recoverFiles();
       final binding = '$serverId|$accountId';

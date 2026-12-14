@@ -5,8 +5,8 @@ Refactor one small part at a time. Reuse the components StudyDesk already has, t
 ## Current progress
 
 - **Baseline** — Review navigation, summary labels, and Advanced Settings were reorganized. That work is separate from the component refactors below.
-- **Next** — P. Compare how the AI materials sheet and panel copy instructions.
-- **Progress** — 13 completed, 2 skipped, 11 pending. All unchecked entries are proposals. If inspection shows a shared component would make the callers harder to read, mark the entry **skipped** and record why.
+- **Next** — Z. Smoke-check the main screens and run the combined tests for the touched features.
+- **Progress** — 23 completed, 2 skipped, 1 pending. All unchecked entries are proposals. If inspection shows a shared component would make the callers harder to read, mark the entry **skipped** and record why.
 
 ## How to work through one item
 
@@ -49,21 +49,21 @@ Test filenames below are relative to `test/`.
 | Item | Small change | Existing check |
 | --- | --- | --- |
 | [x] O. Material generation | Use the same model-picker and queue action in the AI materials sheet and panel. Queue the chosen model only after an explicit selection. | `pdf_ai_material_test.dart`, `ai_generation_queue_test.dart` |
-| [ ] P. Copy instructions | Compare Copy Instruction in the same sheet and panel. Share the operation inside the feature if it really matches and leave placement in each screen. | `pdf_ai_material_test.dart` |
-| [ ] Q. Generated material actions | Compare the two entry points for importing a saved result. Reuse the existing import dialog and keep the chosen material type and version intact. | `pdf_ai_material_test.dart`, `manual_entry_test.dart` |
-| [ ] R. Model selection | Trace one picker caller to the shared model picker and catalog. Remove a redundant selection step only if cancelling still exits and the exact profile and model still reach the request. | `ai_execution_selection_test.dart`, `ai_endpoint_profile_test.dart` |
-| [ ] S. Book AI requests | Compare one chapter or page action with `book_ai_request_picker.dart`. Reuse the existing picker while preserving provider checks, page ranges, and extracted text or PDF choices. | `book_ai_providers_test.dart` |
-| [ ] T. Selection actions | Compare Save as Note and Make Flashcard in a reader with `SelectionAiToolbar`. Reuse the existing action presentation where it fits and preserve selected text and source ownership. | `selection_ai_test.dart`, `markdown_study_screen_test.dart` |
-| [ ] U. Chat launch | Trace one contextual chat launcher and reuse `AiChatNavigation` where the same draft or linked-message behavior is already implemented. Keep source links, draft content, and message focus. | `ai_chat_reverse_refs_test.dart`, `study_workspace_test.dart` |
+| [x] P. Copy instructions | Use the same Copy Instruction action in the AI materials sheet and panel. | `pdf_ai_material_test.dart` |
+| [x] Q. Generated material actions | Share the JSON dialog and version save across the sheet, panel, and reader. Each caller decides how to display the saved result. | `pdf_ai_material_test.dart`, `manual_entry_test.dart` |
+| [x] R. Model selection | Use `pickAiModel` for generation and regeneration. Dismissal cancels the request, and readiness checks use the selected provider. | `ai_execution_selection_test.dart`, `ai_endpoint_profile_test.dart`, `ai_generation_queue_test.dart` |
+| [x] S. Book AI requests | Verified that chapter generation and page explanations already use `pickBookAiRequest` with the requested page range. | `book_ai_providers_test.dart` |
+| [x] T. Selection actions | Verified shared `SelectionAiToolbar` presentation. Readers retain their source-specific Save as Note and Make Flashcard callbacks. | `selection_ai_test.dart`, `markdown_study_screen_test.dart` |
+| [x] U. Chat launch | Use one `AiChatNavigation.openChat` path for linked messages and new contextual drafts. | `ai_chat_reverse_refs_test.dart`, `study_workspace_test.dart` |
 
 ### Settings and final checks
 
 | Item | Small change | Existing check |
 | --- | --- | --- |
-| [ ] V. Settings controls | Compare adjacent dropdowns in `AiSettingsSection`. Use the same Flutter pattern for width and labels. Extract a widget only if the repeated setup actually shrinks. | `desktop_layout_test.dart`, `ai_endpoint_profile_test.dart` |
-| [ ] W. API profile rows | Read the profile card in `AiEndpointProfilesSection`. Keep related actions together and simplify one repeated UI pattern while preserving key masking and profile selection. | `ai_endpoint_profile_test.dart`, `ai_cache_regression_test.dart` |
-| [ ] X. Backup status | Read the progress reporting for create and restore in Settings. Share matching display code only, keeping the confirmation and archive operations separate. | `backup_archive_test.dart`, `backup_restore_paths_test.dart` |
-| [ ] Y. Adoption check | Review the callers changed so far. Adopt a proven component in one remaining equivalent caller, if there is one. Remove only wrappers made unused by the refactor. | Targeted tests for that caller |
+| [x] V. Settings controls | Use expanded dropdowns consistently in `AiSettingsSection`. | `desktop_layout_test.dart`, `ai_endpoint_profile_test.dart` |
+| [x] W. API profile rows | Simplify connection status text and use one default model value for the label and action. | `ai_endpoint_profile_test.dart`, `ai_cache_regression_test.dart` |
+| [x] X. Backup status | Use one busy-state definition for the create and restore controls, controller guards, and progress panel. | `backup_archive_test.dart`, `backup_restore_paths_test.dart` |
+| [x] Y. Adoption check | Use `ContentContainer` to center and cap the reference bookshelf grid while keeping its list padding. | `reference_books_test.dart` |
 | [ ] Z. Final review | Smoke-check the library, a reader, Review, AI Chat, and Settings. Compare phone and desktop navigation and run the combined tests for touched features. | `desktop_layout_test.dart` and the targeted tests recorded below |
 
 ## Progress log
@@ -86,3 +86,13 @@ Test filenames below are relative to `test/`.
 | 2026-11-18 | M. Review actions | Schedule and lesson rows use the same action widget in `schedule_actions.dart`. | Schedule UI and scheduling logic tests passed. A separate version-18 migration fixture fails with a duplicate `sort_order` column outside the edited files. |
 | 2026-11-18 | N. Markdown rendering | Course Review and generated document sections use the shared renderer’s default style. | Course Review, chart, and Persian translation reader tests passed. |
 | 2026-11-18 | O. Material generation | Sheet and panel share the model-picker and queue flow in `pdf_ai_queue_actions.dart`. | The regression test verifies dismissal queues nothing and selection records the chosen model. Across K–O, 116 tests passed and Flutter analysis reported 8 existing informational findings outside the edited files. |
+| 2026-11-18 | P. Copy instructions | Sheet and panel use `copyPdfAiInstruction`. | The panel test checks that the clipboard contains the prompt for the selected material type and title. |
+| 2026-11-18 | Q. Generated material actions | Sheet, panel, and reader use `importPdfAiMaterial`. | The reader test imports a new version and checks its type, content, and source fingerprint. |
+| 2026-11-18 | R. Model selection | Generation and regeneration use `pickAiModel`. | The queue test dismisses the picker, then selects DeepSeek with only a DeepSeek key and checks the queued model. |
+| 2026-11-18 | S. Book AI requests | Confirmed that chapter and page routes already share the picker. | Provider, mode, cancellation, and PDF page-range checks passed. |
+| 2026-11-18 | T. Selection actions | Confirmed shared presentation and local reader ownership. | Selection and Markdown reader checks passed. Across P–T, all 109 focused tests passed and Flutter analysis reported 8 existing informational findings outside the edited files. |
+| 2026-11-18 | U. Chat launch | Linked messages and new drafts share the workspace opener. | The new test checks message focus, draft text, source IDs, and attachment text. Chat-reference tests passed with the previously documented stale schema assertion excluded. |
+| 2026-11-18 | V. Settings controls | AI settings use expanded dropdowns for provider, model, retries, thinking, and language. | Desktop layout and endpoint profile tests passed. |
+| 2026-11-18 | W. API profile rows | Profile cards build the connection status once and share the default model label and action value. | Endpoint profile and AI cache tests passed. |
+| 2026-11-18 | X. Backup status | Settings and the controller use `BackupPhase.isBusy`. | Backup archive and restore-path tests passed. |
+| 2026-11-18 | Y. Adoption check | The bookshelf uses `ContentContainer` around its grid. | Bookshelf and reader checks passed. Across U–Y, 91 focused tests passed and Flutter analysis reported 8 existing informational findings outside the edited files. |

@@ -1,7 +1,7 @@
 name: study_vault
 description: "StudyDesk is a local-first app for organizing classes, subjects, and lessons."
 publish_to: "none"
-version: 4.0.0+6000
+version: 4.1.0+6001
 
 environment:
   sdk: ^3.12.2
@@ -20,6 +20,7 @@ dependencies:
   path: ^1.9.1
   uuid: ^4.5.1
   file_picker: ^8.3.7
+  video_player: ^2.14.1
   pdfrx: ^2.4.8
   image: ^4.5.4
   flutter_quill: ^11.6.0
@@ -44,6 +45,7 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  video_player_platform_interface: ^6.9.0
   flutter_lints: ^6.0.0
   drift_dev: ^2.26.0
   build_runner: ^2.4.15
@@ -59,7 +61,16 @@ flutter_launcher_icons:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Study Serif
+      fonts:
+        - asset: assets/fonts/NotoSerif-Regular.ttf
+        - asset: assets/fonts/NotoSerif-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/NotoSerif-Italic.ttf
+          style: italic
   assets:
+    - assets/fonts/NOTO-LICENSE.txt
     - assets/logo/study_vault_logo_512.png
     - assets/logo/study_vault_icon_512.png
     - assets/logo/study_vault_icon_1024.png

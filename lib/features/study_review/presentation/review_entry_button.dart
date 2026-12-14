@@ -20,7 +20,6 @@ class ReviewEntryButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final countAsync = ref.watch(reviewableCountProvider(scope));
-    final theme = Theme.of(context);
 
     return countAsync.when(
       loading: () =>
@@ -37,14 +36,7 @@ class ReviewEntryButton extends ConsumerWidget {
           );
         }
 
-        if (count == 0) {
-          return Text(
-            'No annotations to review yet',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          );
-        }
+        if (count == 0) return const SizedBox.shrink();
 
         return SizedBox(
           width: double.infinity,

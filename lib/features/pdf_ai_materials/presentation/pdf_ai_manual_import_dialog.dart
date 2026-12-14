@@ -1,28 +1,61 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/app_database.dart';
 import '../../../core/widgets/transient_snack_bar.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../data/pdf_ai_material_providers.dart';
 import '../domain/pdf_ai_material_models.dart';
 import '../domain/pdf_ai_versioning.dart';
 
-Future<String?> showPdfAiManualImportDialog(
+Future<void> copyPdfAiInstruction(
   BuildContext context, {
   required PdfAiMaterialType type,
-  String? pdfTitle,
-}) {
-  return showDialog<String>(
-    context: context,
-    builder: (context) =>
-        _PdfAiManualImportDialog(type: type, pdfTitle: pdfTitle),
+  required String pdfTitle,
+}) async {
+  await Clipboard.setData(
+    ClipboardData(
+      text: PdfAiPromptBuilder.externalInstruction(
+        type: type,
+        pdfTitle: pdfTitle,
+      ),
+    ),
+  );
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    TransientSnackBar(content: Text('${type.shortName} instruction copied.')),
   );
 }
 
+Future<PdfAiMaterial?> importPdfAiMaterial(
+  BuildContext context,
+  WidgetRef ref, {
+  required String materialId,
+  required PdfAiMaterialType type,
+  required String pdfTitle,
+  String? sourceFingerprint,
+}) async {
+  final markdown = await showDialog<String>(
+    context: context,
+    builder: (_) => _PdfAiManualImportDialog(type: type, pdfTitle: pdfTitle),
+  );
+  if (markdown == null || !context.mounted) return null;
+  return ref
+      .read(pdfAiMaterialServiceProvider)
+      .importManual(
+        materialId: materialId,
+        type: type,
+        content: markdown,
+        sourceFingerprint: sourceFingerprint,
+      );
+}
+
 class _PdfAiManualImportDialog extends StatefulWidget {
-  const _PdfAiManualImportDialog({required this.type, this.pdfTitle});
+  const _PdfAiManualImportDialog({required this.type, required this.pdfTitle});
 
   final PdfAiMaterialType type;
-  final String? pdfTitle;
+  final String pdfTitle;
 
   @override
   State<_PdfAiManualImportDialog> createState() =>

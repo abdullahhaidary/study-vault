@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/widgets/section_header.dart';
 import '../data/library_accounts_controller.dart';
 import '../domain/library_account.dart';
 import 'account_switcher.dart';
@@ -18,7 +17,6 @@ class LibraryAccountsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Accounts'),
         Card(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

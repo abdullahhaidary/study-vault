@@ -55,6 +55,13 @@ MarkdownStyleSheet studyMarkdownStyle(
     tableCellsPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     tableCellsDecoration: BoxDecoration(color: scheme.surface),
     blockSpacing: 12,
+    // The package default is a fixed light blue, which hides the light text
+    // of dark mode.
+    blockquotePadding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+    blockquoteDecoration: BoxDecoration(
+      color: codeBg,
+      border: Border(left: BorderSide(color: scheme.primary, width: 3)),
+    ),
     code: theme.textTheme.bodySmall?.copyWith(
       fontFamily: 'monospace',
       color: scheme.primary,

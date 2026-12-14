@@ -9,11 +9,12 @@ import '../../../core/database/built_in_data.dart';
 import '../../../core/navigation/library_reorder.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/confirm_delete_dialog.dart';
-import '../../../core/widgets/desktop_frame.dart';
 import '../../../core/widgets/detail_scaffold.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/group_section.dart';
+import '../../../core/widgets/library_design.dart';
 import '../../../core/widgets/section_header.dart';
+import '../../classes/data/classes_providers.dart';
 import '../../course_review/presentation/course_review_entry_card.dart';
 import '../../favorites/presentation/favorite_star_button.dart';
 import '../../reference_books/presentation/subject_books_section.dart';
@@ -88,6 +89,7 @@ class SubjectDetailsScreen extends ConsumerWidget {
     final subjectAsync = ref.watch(subjectByIdProvider(subjectId));
     final lessonsAsync = ref.watch(lessonsForSubjectProvider(subjectId));
     final groupsAsync = ref.watch(lessonGroupsForSubjectProvider(subjectId));
+    final desktop = AppSpacing.isDesktopLayout(context);
 
     return subjectAsync.when(
       loading: () => const Scaffold(body: AppLoading()),
@@ -103,9 +105,45 @@ class SubjectDetailsScreen extends ConsumerWidget {
           );
         }
 
+        final classItem = desktop
+            ? ref.watch(classByIdProvider(subject.classId)).valueOrNull
+            : null;
+        void addLesson() =>
+            CreateLessonDialog.show(context, subjectId: subjectId);
+        final lessonContent = _buildLessonContent(
+          context,
+          ref,
+          desktop: desktop,
+          lessonsAsync: lessonsAsync,
+          groupsAsync: groupsAsync,
+        );
+        final review = ReviewEntryButton(
+          scope: ReviewScope(
+            type: ReviewScopeType.subject,
+            id: subjectId,
+            title: subject.name,
+          ),
+        );
+
         return DetailScaffold(
           title: subject.name,
           description: subject.description,
+          libraryAncestors: [
+            if (classItem != null)
+              (
+                title: classItem.name,
+                route: AppRoutes.classDetails,
+                id: classItem.id,
+              ),
+          ],
+          showCurrentCrumb: true,
+          desktopTitleSize: 49,
+          desktopAction: FilledButton.icon(
+            onPressed: addLesson,
+            style: FilledButton.styleFrom(textStyle: librarySerif(17)),
+            icon: const Icon(Icons.add),
+            label: const Text('Add Lesson'),
+          ),
           actions: [
             IconButton(
               tooltip: 'Search this subject',
@@ -163,68 +201,111 @@ class SubjectDetailsScreen extends ConsumerWidget {
               ],
             ),
           ],
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () =>
-                CreateLessonDialog.show(context, subjectId: subjectId),
-            icon: const Icon(Icons.add),
-            label: const Text('Add Lesson'),
-          ),
-          bodySlivers: [
-            SliverToBoxAdapter(
-              child: DetailContent(
-                bottom: AppSpacing.md,
-                child: ReviewEntryButton(
-                  scope: ReviewScope(
-                    type: ReviewScopeType.subject,
-                    id: subjectId,
-                    title: subject.name,
-                  ),
+          floatingActionButton: desktop
+              ? null
+              : FloatingActionButton.extended(
+                  onPressed: addLesson,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add Lesson'),
                 ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: DetailContent(
-                bottom: AppSpacing.md,
-                child: CourseReviewEntryCard(subjectId: subjectId),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: DetailContent(
-                bottom: AppSpacing.md,
-                child: SubjectBooksSection(subjectId: subjectId),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: DetailContent(
-                bottom: 0,
-                child: const SectionHeader(title: 'Lessons'),
-              ),
-            ),
-            ..._buildLessonContent(
-              context,
-              ref,
-              lessonsAsync: lessonsAsync,
-              groupsAsync: groupsAsync,
-            ),
-            SliverToBoxAdapter(
-              child: DetailContent(
-                bottom: 88,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SectionHeader(
-                      title: 'Notes',
-                      padding: EdgeInsets.only(
-                        top: AppSpacing.lg,
-                        bottom: AppSpacing.sm,
+          bodySlivers: desktop
+              ? [
+                  SliverToBoxAdapter(
+                    child: DetailContent(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 7,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const LibraryHeading('Main Syllabus'),
+                                ...lessonContent,
+                                const SizedBox(height: AppSpacing.md),
+                                review,
+                                const SizedBox(height: AppSpacing.xl),
+                                NotesListSection.subject(subjectId: subjectId),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.lg),
+                          Expanded(
+                            flex: 3,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                border: BorderDirectional(
+                                  start: BorderSide(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.outlineVariant,
+                                  ),
+                                ),
+                              ),
+                              padding: const EdgeInsetsDirectional.only(
+                                start: AppSpacing.lg,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  SubjectBooksSection(
+                                    subjectId: subjectId,
+                                    showCover: true,
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                  const Divider(),
+                                  const SizedBox(height: AppSpacing.md),
+                                  CourseReviewEntryCard(
+                                    subjectId: subjectId,
+                                    prominent: true,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    NotesListSection.subject(subjectId: subjectId),
-                  ],
-                ),
-              ),
-            ),
-          ],
+                  ),
+                ]
+              : [
+                  SliverToBoxAdapter(
+                    child: DetailContent(bottom: AppSpacing.md, child: review),
+                  ),
+                  SliverToBoxAdapter(
+                    child: DetailContent(
+                      bottom: AppSpacing.md,
+                      child: CourseReviewEntryCard(subjectId: subjectId),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: DetailContent(
+                      bottom: AppSpacing.md,
+                      child: SubjectBooksSection(subjectId: subjectId),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: DetailContent(
+                      bottom: 0,
+                      child: const SectionHeader(title: 'Lessons'),
+                    ),
+                  ),
+                  SliverList.builder(
+                    itemCount: lessonContent.length,
+                    itemBuilder: (_, index) =>
+                        DetailContent(bottom: 0, child: lessonContent[index]),
+                  ),
+                  SliverToBoxAdapter(
+                    child: DetailContent(
+                      bottom: 88,
+                      // The notes list brings its own "Notes" heading.
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.lg),
+                        child: NotesListSection.subject(subjectId: subjectId),
+                      ),
+                    ),
+                  ),
+                ],
         );
       },
     );
@@ -233,37 +314,24 @@ class SubjectDetailsScreen extends ConsumerWidget {
   List<Widget> _buildLessonContent(
     BuildContext context,
     WidgetRef ref, {
+    required bool desktop,
     required AsyncValue<List<Lesson>> lessonsAsync,
     required AsyncValue<List<LessonGroup>> groupsAsync,
   }) {
     if (lessonsAsync.isLoading || groupsAsync.isLoading) {
       return [
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.all(AppSpacing.xl),
-            child: AppLoading(),
-          ),
+        const Padding(
+          padding: EdgeInsets.all(AppSpacing.xl),
+          child: AppLoading(),
         ),
       ];
     }
 
     if (lessonsAsync.hasError) {
-      return [
-        const SliverToBoxAdapter(
-          child: DetailContent(
-            child: AppErrorState(message: 'Could not load lessons.'),
-          ),
-        ),
-      ];
+      return [const AppErrorState(message: 'Could not load lessons.')];
     }
     if (groupsAsync.hasError) {
-      return [
-        const SliverToBoxAdapter(
-          child: DetailContent(
-            child: AppErrorState(message: 'Could not load lesson groups.'),
-          ),
-        ),
-      ];
+      return [const AppErrorState(message: 'Could not load lesson groups.')];
     }
 
     final lessonList = lessonsAsync.requireValue;
@@ -271,21 +339,19 @@ class SubjectDetailsScreen extends ConsumerWidget {
 
     if (lessonList.isEmpty && groupList.isEmpty) {
       return [
-        const SliverToBoxAdapter(
-          child: SizedBox(
-            height: 180,
-            child: EmptyState(
-              icon: Icons.auto_stories_outlined,
-              title: 'No lessons yet',
-              message:
-                  'Add a lesson or lesson group to start organizing content.',
-            ),
+        const SizedBox(
+          height: 180,
+          child: EmptyState(
+            icon: Icons.auto_stories_outlined,
+            title: 'No lessons yet',
+            message:
+                'Add a lesson or lesson group to start organizing content.',
           ),
         ),
       ];
     }
 
-    final children = <Widget>[];
+    final groups = <({String? id, String title, List<Widget> children})>[];
     final theme = Theme.of(context);
     final lessonsByGroup = <String?, List<Lesson>>{};
     for (final lesson in lessonList) {
@@ -295,8 +361,15 @@ class SubjectDetailsScreen extends ConsumerWidget {
       final index = siblings.indexWhere((item) => item.id == lesson.id);
       return GroupedItemTile(
         title: lesson.name,
-        subtitle: _lessonSubtitle(lesson),
+        subtitle: desktop ? lesson.description : _lessonSubtitle(lesson),
         icon: Icons.auto_stories_outlined,
+        libraryRow: desktop,
+        number: desktop ? index + 1 : null,
+        trailing: desktop
+            ? _SyllabusStatus(
+                LessonProgressStatus.fromStorage(lesson.progressStatus),
+              )
+            : null,
         onTap: () => Navigator.of(
           context,
         ).pushNamed(AppRoutes.lessonDetails, arguments: lesson.id),
@@ -343,105 +416,99 @@ class SubjectDetailsScreen extends ConsumerWidget {
 
     for (final (groupIndex, group) in groupList.indexed) {
       final inGroup = lessonsByGroup[group.id] ?? const <Lesson>[];
-      children.add(
-        GroupSectionHeader(
-          title: group.name,
-          subtitle: group.description,
-          onEdit: () => LessonGroupDialog.show(
-            context,
-            subjectId: subjectId,
-            existing: group,
-          ),
-          onDelete: () => _confirmDeleteGroup(context, ref, group),
-          onMoveToStart: groupIndex == 0
-              ? null
-              : () => moveLessonGroup(
-                  ref,
-                  groups: groupList,
-                  groupId: group.id,
-                  destination: ReorderDestination.start,
-                ),
-          onMoveUp: groupIndex == 0
-              ? null
-              : () => moveLessonGroup(
-                  ref,
-                  groups: groupList,
-                  groupId: group.id,
-                  destination: ReorderDestination.previous,
-                ),
-          onMoveDown: groupIndex == groupList.length - 1
-              ? null
-              : () => moveLessonGroup(
-                  ref,
-                  groups: groupList,
-                  groupId: group.id,
-                  destination: ReorderDestination.next,
-                ),
-          onMoveToEnd: groupIndex == groupList.length - 1
-              ? null
-              : () => moveLessonGroup(
-                  ref,
-                  groups: groupList,
-                  groupId: group.id,
-                  destination: ReorderDestination.end,
-                ),
+      final heading = GroupSectionHeader(
+        title: group.name,
+        subtitle: group.description,
+        showTitle: !desktop,
+        onEdit: () => LessonGroupDialog.show(
+          context,
+          subjectId: subjectId,
+          existing: group,
         ),
-      );
-      if (inGroup.isEmpty) {
-        children.add(
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-            child: Text(
-              'No lessons in this group',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
+        onDelete: () => _confirmDeleteGroup(context, ref, group),
+        onMoveToStart: groupIndex == 0
+            ? null
+            : () => moveLessonGroup(
+                ref,
+                groups: groupList,
+                groupId: group.id,
+                destination: ReorderDestination.start,
               ),
-            ),
-          ),
-        );
-      } else {
-        children.add(
-          AdaptiveItemList(
-            children: [for (final l in inGroup) lessonTile(l, inGroup)],
-          ),
-        );
-      }
-      children.add(const SizedBox(height: AppSpacing.xs));
+        onMoveUp: groupIndex == 0
+            ? null
+            : () => moveLessonGroup(
+                ref,
+                groups: groupList,
+                groupId: group.id,
+                destination: ReorderDestination.previous,
+              ),
+        onMoveDown: groupIndex == groupList.length - 1
+            ? null
+            : () => moveLessonGroup(
+                ref,
+                groups: groupList,
+                groupId: group.id,
+                destination: ReorderDestination.next,
+              ),
+        onMoveToEnd: groupIndex == groupList.length - 1
+            ? null
+            : () => moveLessonGroup(
+                ref,
+                groups: groupList,
+                groupId: group.id,
+                destination: ReorderDestination.end,
+              ),
+      );
+      groups.add((
+        id: group.id,
+        title: group.name,
+        children: [
+          heading,
+          if (inGroup.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: Text(
+                'No lessons in this group',
+                style: theme.textTheme.bodySmall,
+              ),
+            )
+          else
+            ..._lessonRows([
+              for (final lesson in inGroup) lessonTile(lesson, inGroup),
+            ]),
+          const SizedBox(height: AppSpacing.xs),
+        ],
+      ));
     }
 
     final ungrouped = lessonsByGroup[null] ?? const <Lesson>[];
-    if (ungrouped.isNotEmpty || groupList.isNotEmpty) {
-      if (groupList.isNotEmpty) {
-        children.add(const GroupSectionHeader(title: 'Ungrouped'));
-      }
-      if (ungrouped.isEmpty && groupList.isNotEmpty) {
-        children.add(
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-            child: Text(
-              'No ungrouped lessons',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
-              ),
-            ),
-          ),
-        );
-      }
-      children.add(
-        AdaptiveItemList(
-          children: [for (final l in ungrouped) lessonTile(l, ungrouped)],
-        ),
-      );
+    if (ungrouped.isNotEmpty || (groupList.isNotEmpty && !desktop)) {
+      groups.add((
+        id: null,
+        title: 'Ungrouped',
+        children: [
+          if (!desktop && groupList.isNotEmpty)
+            const GroupSectionHeader(title: 'Ungrouped'),
+          if (ungrouped.isEmpty)
+            Text('No ungrouped lessons', style: theme.textTheme.bodySmall)
+          else
+            ..._lessonRows([
+              for (final lesson in ungrouped) lessonTile(lesson, ungrouped),
+            ]),
+        ],
+      ));
     }
 
-    return [
-      SliverList.builder(
-        itemCount: children.length,
-        itemBuilder: (context, index) =>
-            DetailContent(bottom: 0, child: children[index]),
-      ),
-    ];
+    if (desktop && groupList.isNotEmpty) return [_SyllabusTabs(groups: groups)];
+    return [for (final group in groups) ...group.children];
   }
+
+  Iterable<Widget> _lessonRows(List<Widget> rows) => rows.map(
+    (row) => Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: row,
+    ),
+  );
 
   String? _lessonSubtitle(Lesson lesson) {
     final progress = LessonProgressStatus.fromStorage(lesson.progressStatus);
@@ -454,5 +521,114 @@ class SubjectDetailsScreen extends ConsumerWidget {
       progress.label,
       studied,
     ].whereType<String>().where((value) => value.isNotEmpty).join(' · ');
+  }
+}
+
+class _SyllabusTabs extends StatefulWidget {
+  const _SyllabusTabs({required this.groups});
+
+  final List<({String? id, String title, List<Widget> children})> groups;
+
+  @override
+  State<_SyllabusTabs> createState() => _SyllabusTabsState();
+}
+
+class _SyllabusTabsState extends State<_SyllabusTabs> {
+  late String? _groupId = widget.groups.first.id;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final group =
+        widget.groups.where((group) => group.id == _groupId).firstOrNull ??
+        widget.groups.first;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: AppSpacing.xs,
+          children: [
+            for (final item in widget.groups)
+              ChoiceChip(
+                label: Text(item.title),
+                selected: item.id == group.id,
+                onSelected: (selected) {
+                  if (selected) setState(() => _groupId = item.id);
+                },
+                selectedColor: colors.primary,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(9)),
+                ),
+                labelStyle: librarySerif(
+                  16,
+                  color: item.id == group.id
+                      ? colors.onPrimary
+                      : colors.onSurface,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+              ),
+          ],
+        ),
+        const Divider(),
+        ...group.children,
+      ],
+    );
+  }
+}
+
+class _SyllabusStatus extends StatelessWidget {
+  const _SyllabusStatus(this.status);
+
+  final LessonProgressStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final neutral = status == LessonProgressStatus.notStarted;
+    final (icon, color, background) = switch (status) {
+      LessonProgressStatus.notStarted => (
+        Icons.circle_outlined,
+        colors.onSurfaceVariant,
+        colors.surfaceContainer,
+      ),
+      LessonProgressStatus.studying => (
+        Icons.play_arrow_outlined,
+        colors.onPrimaryContainer,
+        colors.primaryContainer,
+      ),
+      LessonProgressStatus.reviewed => (
+        Icons.task_alt,
+        colors.onTertiaryContainer,
+        colors.tertiaryContainer,
+      ),
+      LessonProgressStatus.mastered => (
+        Icons.workspace_premium_outlined,
+        colors.onPrimaryContainer,
+        colors.primaryContainer,
+      ),
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background,
+        border: Border.all(
+          color: neutral ? colors.outlineVariant : color.withValues(alpha: 0.3),
+        ),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 5),
+            Text(status.label, style: TextStyle(color: color, fontSize: 12)),
+          ],
+        ),
+      ),
+    );
   }
 }

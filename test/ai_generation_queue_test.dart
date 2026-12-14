@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:study_vault/core/database/app_database.dart';
 import 'package:study_vault/core/database/database_provider.dart';
+import 'package:study_vault/features/ai_assistant/data/ai_credential_store.dart';
 import 'package:study_vault/features/ai_assistant/data/ai_model_catalog_providers.dart';
 import 'package:study_vault/features/ai_assistant/data/ai_providers.dart';
 import 'package:study_vault/features/ai_assistant/data/ai_settings_store.dart';
@@ -14,7 +15,6 @@ import 'package:study_vault/features/ai_assistant/domain/ai_execution_selection.
 import 'package:study_vault/features/ai_assistant/domain/ai_models.dart';
 import 'package:study_vault/features/ai_assistant/domain/ai_provider.dart';
 import 'package:study_vault/features/ai_assistant/domain/ai_selectable_model.dart';
-import 'package:study_vault/features/ai_assistant/services/fake_ai_service.dart';
 import 'package:study_vault/features/ai_generation_queue/data/ai_generation_job_repository.dart';
 import 'package:study_vault/features/ai_generation_queue/data/ai_generation_providers.dart';
 import 'package:study_vault/features/ai_generation_queue/domain/ai_generation_models.dart';
@@ -406,6 +406,8 @@ void main() {
     final settings = MemoryAiSettingsStore();
     await settings.setPrivacyConsentAccepted(true);
     final model = testDeepSeekSelection();
+    final credentials = MemoryAiCredentialStore();
+    await credentials.saveApiKeyFor(model.provider, 'test-key');
     Future<void>? submission;
     await tester.pumpWidget(
       ProviderScope(
@@ -415,7 +417,7 @@ void main() {
             harness.coordinator,
           ),
           aiSettingsStoreProvider.overrideWithValue(settings),
-          aiServiceProvider.overrideWithValue(FakeAiService()),
+          aiCredentialStoreProvider.overrideWithValue(credentials),
           aiEndpointProfilesProvider.overrideWith((ref) async => []),
           refreshingModelProfilesProvider.overrideWith(
             (ref) => Stream.value({}),

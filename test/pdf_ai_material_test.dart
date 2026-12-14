@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -506,6 +507,17 @@ Email footer
     testWidgets('missing examples require explicit generation in their tab', (
       tester,
     ) async {
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
       client.outputs.add('A short summary.');
       final summary = await tester.runAsync(() => _generate(service));
       await _pumpReader(tester, db, [summary!], panel: true);
@@ -523,6 +535,15 @@ Email footer
       );
       expect(find.widgetWithText(FilledButton, 'Generate'), findsOneWidget);
       expect(client.messages.length, calls);
+      await tester.tap(find.text('Copy instruction'));
+      await tester.pumpAndSettle();
+      expect(
+        copied,
+        PdfAiPromptBuilder.externalInstruction(
+          type: PdfAiMaterialType.realWorldExamples,
+          pdfTitle: 'PDF',
+        ),
+      );
       await tester.ensureVisible(find.text('Document Summary').first);
       await tester.tap(find.text('Document Summary').first);
       await tester.pumpAndSettle();
@@ -558,7 +579,7 @@ Email footer
     testWidgets('version menu can set a default and add JSON', (tester) async {
       client.outputs.add('A short summary.');
       final summary = await tester.runAsync(() => _generate(service));
-      await _pumpReader(tester, db, [summary!]);
+      await _pumpReader(tester, db, [summary!], importService: service);
       await tester.tap(find.byTooltip('Version options'));
       await tester.pumpAndSettle();
       expect(find.text('Make this the default'), findsOneWidget);
@@ -570,6 +591,26 @@ Email footer
       expect(find.text('Add Document Summary from JSON'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Version options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add from JSON'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField),
+        '{"type":"summary","content":"Imported summary."}',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.pumpAndSettle();
+      final history = await tester.runAsync(
+        () => db
+            .watchPdfAiMaterials('pdf-1')
+            .firstWhere((items) => items.length == 2)
+            .timeout(const Duration(seconds: 3)),
+      );
+      final imported = history!.singleWhere((item) => item.version == 2);
+      expect(imported.type, summary.type);
+      expect(imported.sourceFingerprint, summary.sourceFingerprint);
+      expect(imported.content, 'Imported summary.');
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });
@@ -824,11 +865,14 @@ Future<void> _pumpReader(
   AppDatabase db,
   List<PdfAiMaterial> materials, {
   bool panel = false,
+  PdfAiMaterialService? importService,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(db),
+        if (importService != null)
+          pdfAiMaterialServiceProvider.overrideWithValue(importService),
         pdfAiPreferredStoreProvider.overrideWithValue(
           MemoryPdfAiPreferredStore(),
         ),
@@ -844,11 +888,13 @@ Future<void> _pumpReader(
       ],
       child: MaterialApp(
         home: panel
-            ? PdfAiMaterialsPanel(
-                materialId: 'pdf-1',
-                title: 'PDF',
-                filePath: '/fake.pdf',
-                onClose: () {},
+            ? Scaffold(
+                body: PdfAiMaterialsPanel(
+                  materialId: 'pdf-1',
+                  title: 'PDF',
+                  filePath: '/fake.pdf',
+                  onClose: () {},
+                ),
               )
             : const PdfAiMaterialReaderScreen(
                 materialId: 'pdf-1',

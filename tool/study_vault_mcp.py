@@ -1428,6 +1428,17 @@ def add_lesson(db, args):
 
 
 ATTACH_MIME = {
+    ".mp4": "video/mp4",
+    ".m4v": "video/mp4",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".mkv": "video/x-matroska",
+    ".3gp": "video/3gpp",
+    ".3gpp": "video/3gpp",
+    ".avi": "video/x-msvideo",
+    ".mpeg": "video/mpeg",
+    ".mpg": "video/mpeg",
+    ".ts": "video/mp2t",
     ".pdf": "application/pdf",
     ".md": "text/markdown",
     ".markdown": "text/markdown",
@@ -1450,7 +1461,7 @@ def attach_file(db, args):
     mime = ATTACH_MIME.get(ext)
     if mime is None:
         raise ToolError(
-            "Only PDF, markdown/text, and image files can be attached; "
+            "Only PDF, markdown/text, image, and video files can be attached; "
             "convert it first.")
     title = (args.get("title") or os.path.basename(path)).strip()[:300]
     if not title:
@@ -1568,7 +1579,7 @@ TOOLS = {
     ),
     "attach_file": (
         attach_file,
-        "Copy a PDF or image into the vault and attach it to a lesson "
+        "Copy a PDF, text document, image or video into the vault and attach it to a lesson "
         "(returns material_id).",
         _schema({"lesson_id": S, "path": S, "title": S, "apply": APPLY},
                 ["lesson_id", "path"]),

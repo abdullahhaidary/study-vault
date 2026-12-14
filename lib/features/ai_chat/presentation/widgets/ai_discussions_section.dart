@@ -150,8 +150,7 @@ class AiDiscussionsList extends ConsumerWidget {
                   message: message,
                   dateLabel: dateFormat.format(message.createdAt),
                   dense: dense,
-                  onTap: () => AiChatNavigation.openAtMessage(
-                    context,
+                  onTap: () => AiChatNavigation.openChat(
                     ref,
                     chatId: message.chatId,
                     messageId: message.messageId,

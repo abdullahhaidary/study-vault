@@ -13,6 +13,7 @@ import '../../../core/widgets/desktop_frame.dart';
 import '../../../core/widgets/detail_scaffold.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/group_section.dart';
+import '../../../core/widgets/library_design.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../class_roadmap/presentation/class_roadmap_screen.dart';
 import '../../favorites/presentation/favorite_star_button.dart';
@@ -81,6 +82,7 @@ class ClassDetailsScreen extends ConsumerWidget {
     final classAsync = ref.watch(classByIdProvider(classId));
     final subjectsAsync = ref.watch(subjectsForClassProvider(classId));
     final groupsAsync = ref.watch(subjectGroupsForClassProvider(classId));
+    final desktop = AppSpacing.isDesktopLayout(context);
 
     return classAsync.when(
       loading: () => const Scaffold(body: AppLoading()),
@@ -99,6 +101,9 @@ class ClassDetailsScreen extends ConsumerWidget {
         return DetailScaffold(
           title: classItem.name,
           description: classItem.description,
+          libraryAncestors: const [],
+          showCurrentCrumb: true,
+          desktopTitleSize: 56,
           actions: [
             IconButton(
               tooltip: 'Search this class',
@@ -147,12 +152,14 @@ class ClassDetailsScreen extends ConsumerWidget {
               ],
             ),
           ],
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () =>
-                CreateSubjectDialog.show(context, classId: classId),
-            icon: const Icon(Icons.add),
-            label: const Text('Add Subject'),
-          ),
+          floatingActionButton: desktop
+              ? null
+              : FloatingActionButton.extended(
+                  onPressed: () =>
+                      CreateSubjectDialog.show(context, classId: classId),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add Subject'),
+                ),
           bodySlivers: [
             SliverToBoxAdapter(
               child: DetailContent(
@@ -160,14 +167,36 @@ class ClassDetailsScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: () =>
-                          ClassRoadmapScreen.open(context, classId),
-                      icon: const Icon(Icons.route_outlined),
-                      label: const Text('Class Roadmap'),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    const SectionHeader(title: 'Subjects'),
+                    if (desktop) ...[
+                      _RoadmapBanner(
+                        className: classItem.name,
+                        onOpen: () => ClassRoadmapScreen.open(context, classId),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      LibraryHeading(
+                        'Subjects',
+                        trailing: FilledButton.icon(
+                          onPressed: () => CreateSubjectDialog.show(
+                            context,
+                            classId: classId,
+                          ),
+                          style: FilledButton.styleFrom(
+                            textStyle: librarySerif(17),
+                          ),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add subject'),
+                        ),
+                      ),
+                    ] else ...[
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            ClassRoadmapScreen.open(context, classId),
+                        icon: const Icon(Icons.route_outlined),
+                        label: const Text('Class Roadmap'),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      const SectionHeader(title: 'Subjects'),
+                    ],
                   ],
                 ),
               ),
@@ -228,12 +257,14 @@ class ClassDetailsScreen extends ConsumerWidget {
 
     final children = <Widget>[];
     final theme = Theme.of(context);
+    final desktop = AppSpacing.isDesktopLayout(context);
     Widget subjectTile(Subject subject, List<Subject> siblings) {
       final index = siblings.indexWhere((item) => item.id == subject.id);
       return GroupedItemTile(
         title: subject.name,
         subtitle: subject.description,
-        icon: Icons.menu_book_outlined,
+        icon: desktop ? _subjectIcon(subject.name) : Icons.menu_book_outlined,
+        libraryRow: desktop,
         onTap: () => Navigator.of(
           context,
         ).pushNamed(AppRoutes.subjectDetails, arguments: subject.id),
@@ -341,6 +372,7 @@ class ClassDetailsScreen extends ConsumerWidget {
       } else {
         children.add(
           AdaptiveItemList(
+            minItemWidth: AppSpacing.contentMaxWidthWide,
             children: [for (final s in inGroup) subjectTile(s, inGroup)],
           ),
         );
@@ -370,6 +402,7 @@ class ClassDetailsScreen extends ConsumerWidget {
       }
       children.add(
         AdaptiveItemList(
+          minItemWidth: AppSpacing.contentMaxWidthWide,
           children: [for (final s in ungrouped) subjectTile(s, ungrouped)],
         ),
       );
@@ -378,7 +411,7 @@ class ClassDetailsScreen extends ConsumerWidget {
     return [
       SliverToBoxAdapter(
         child: DetailContent(
-          bottom: 88,
+          bottom: desktop ? AppSpacing.xl : 88,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: children,
@@ -386,5 +419,92 @@ class ClassDetailsScreen extends ConsumerWidget {
         ),
       ),
     ];
+  }
+}
+
+IconData _subjectIcon(String name) {
+  final title = name.toLowerCase();
+  if (title.contains('security')) return Icons.gpp_good_outlined;
+  if (title.contains('machine learning')) return Icons.memory_outlined;
+  if (title.contains('islam')) return Icons.mosque_outlined;
+  if (title.contains('process')) return Icons.account_tree_outlined;
+  if (title.contains('project')) return Icons.assignment_outlined;
+  return Icons.menu_book_outlined;
+}
+
+class _RoadmapBanner extends StatelessWidget {
+  const _RoadmapBanner({required this.className, required this.onOpen});
+
+  final String className;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF624827);
+    final radius = BorderRadius.circular(13);
+    return ClipRRect(
+      borderRadius: radius,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFF3E4CA), Color(0xFFECD2AA)],
+          ),
+          borderRadius: radius,
+          border: Border.all(color: const Color(0xFFAE8C58)),
+        ),
+        child: CustomPaint(
+          painter: const PaperGrain(ink),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 16),
+            child: LayoutBuilder(
+              builder: (context, constraints) => Row(
+                children: [
+                  Expanded(
+                    flex: 6,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Class Roadmap',
+                          style: librarySerif(
+                            32,
+                            color: const Color(0xFF2C271B),
+                            style: FontStyle.italic,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Follow the lessons and milestones for $className.',
+                          style: librarySerif(
+                            16,
+                            color: const Color(0xFF443822),
+                            weight: FontWeight.normal,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (constraints.maxWidth >= 590)
+                    const Expanded(
+                      flex: 5,
+                      child: SizedBox(
+                        height: 119,
+                        child: LibraryIllustration.roadmap(color: ink),
+                      ),
+                    ),
+                  const SizedBox(width: AppSpacing.md),
+                  FilledButton.icon(
+                    onPressed: onOpen,
+                    style: FilledButton.styleFrom(textStyle: librarySerif(17)),
+                    icon: const Icon(Icons.map_outlined),
+                    label: const Text('Open roadmap'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

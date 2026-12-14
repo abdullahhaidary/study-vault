@@ -15,12 +15,8 @@ import '../../../core/text/text_direction_utils.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/storage/reading_positions.dart';
 import '../../../core/widgets/scroll_edge_arrows.dart';
-import '../../ai_assistant/data/ai_providers.dart';
-import '../../ai_assistant/domain/ai_actions.dart';
-import '../../ai_assistant/domain/ai_execution_selection.dart';
 import '../../ai_assistant/domain/ai_token_usage.dart';
-import '../../ai_assistant/presentation/ai_assistant_controller.dart';
-import '../../ai_assistant/presentation/widgets/ai_model_picker.dart';
+import '../../ai_assistant/presentation/pick_ai_model.dart';
 import '../../ai_assistant/presentation/widgets/ai_usage_indicator.dart';
 import '../../ai_assistant/services/markdown_to_quill.dart';
 import '../../ai_assistant/services/quill_to_markdown.dart';
@@ -458,21 +454,8 @@ class _PdfAiMaterialReaderScreenState
     );
     if (choice == null || !mounted) return;
 
-    if (!await AiAssistantController.ensureReady(context, ref)) return;
-    if (!mounted) return;
-    var selection = await AiExecutionSelection.fromGlobal(
-      ref.read(aiSettingsStoreProvider),
-      action: AiStudyAction.customPrompt,
-    );
-    if (!mounted) return;
-    selection =
-        await showAiModelSelector(
-          context,
-          selected: selection,
-          action: AiStudyAction.customPrompt,
-          title: 'Regenerate with',
-        ) ??
-        selection;
+    final selection = await pickAiModel(context, ref, title: 'Regenerate with');
+    if (selection == null || !mounted) return;
 
     final extra = choice.customInstruction.trim();
     final preset = choice.preset;
@@ -487,8 +470,6 @@ class _PdfAiMaterialReaderScreenState
     final reformatSource = preset != null && preset.usesCurrentContent
         ? selected.content
         : null;
-    if (!mounted) return;
-
     await enqueuePdfMaterialGeneration(
       context: context,
       ref: ref,
@@ -696,22 +677,16 @@ class _PdfAiMaterialReaderScreenState
   }
 
   Future<void> _importJson([PdfAiMaterial? current]) async {
-    final markdown = await showPdfAiManualImportDialog(
-      context,
-      type: widget.type,
-      pdfTitle: widget.pdfTitle,
-    );
-    if (markdown == null || !mounted) return;
     try {
-      final created = await ref
-          .read(pdfAiMaterialServiceProvider)
-          .importManual(
-            materialId: widget.materialId,
-            type: widget.type,
-            content: markdown,
-            sourceFingerprint: current?.sourceFingerprint,
-          );
-      if (!mounted) return;
+      final created = await importPdfAiMaterial(
+        context,
+        ref,
+        materialId: widget.materialId,
+        type: widget.type,
+        pdfTitle: widget.pdfTitle,
+        sourceFingerprint: current?.sourceFingerprint,
+      );
+      if (created == null || !mounted) return;
       setState(() => _selectedId = created.id);
     } on Object catch (error) {
       _showError(_friendlyError(error));

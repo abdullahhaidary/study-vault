@@ -4,12 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/transient_snack_bar.dart';
 import '../../../app/routes.dart';
 import '../../../core/widgets/desktop_frame.dart';
-import '../../ai_assistant/data/ai_providers.dart';
-import '../../ai_assistant/domain/ai_actions.dart';
 import '../../ai_assistant/domain/ai_execution_selection.dart';
 import '../../ai_assistant/domain/ai_provider.dart';
-import '../../ai_assistant/presentation/ai_assistant_controller.dart';
-import '../../ai_assistant/presentation/widgets/ai_model_picker.dart';
+import '../../ai_assistant/presentation/pick_ai_model.dart';
 import '../../ai_generation_queue/data/ai_generation_providers.dart';
 import '../../ai_generation_queue/domain/ai_generation_models.dart';
 import '../../ai_generation_queue/services/ai_generation_coordinator.dart';
@@ -24,21 +21,7 @@ Future<void> pickAndEnqueuePdfMaterialGeneration({
   required String filePath,
   required PdfAiMaterialType type,
 }) async {
-  if (!await AiAssistantController.ensureReady(context, ref) ||
-      !context.mounted) {
-    return;
-  }
-  final current = await AiExecutionSelection.fromGlobal(
-    ref.read(aiSettingsStoreProvider),
-    action: AiStudyAction.customPrompt,
-  );
-  if (!context.mounted) return;
-  final selection = await showAiModelSelector(
-    context,
-    selected: current,
-    action: AiStudyAction.customPrompt,
-    title: 'Generate with',
-  );
+  final selection = await pickAiModel(context, ref, title: 'Generate with');
   if (selection == null || !context.mounted) return;
 
   await enqueuePdfMaterialGeneration(

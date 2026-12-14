@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/transient_snack_bar.dart';
@@ -210,40 +209,17 @@ class _MaterialTypeViewState extends ConsumerState<_MaterialTypeView> {
   }
 
   Future<void> _importJson() async {
-    final markdown = await showPdfAiManualImportDialog(
-      context,
-      type: widget.type,
-      pdfTitle: widget.title,
-    );
-    if (markdown == null || !mounted) return;
     try {
-      await ref
-          .read(pdfAiMaterialServiceProvider)
-          .importManual(
-            materialId: widget.materialId,
-            type: widget.type,
-            content: markdown,
-          );
+      await importPdfAiMaterial(
+        context,
+        ref,
+        materialId: widget.materialId,
+        type: widget.type,
+        pdfTitle: widget.title,
+      );
     } on Object catch (error) {
       _showError(error.toString());
     }
-  }
-
-  Future<void> _copyInstruction() async {
-    await Clipboard.setData(
-      ClipboardData(
-        text: PdfAiPromptBuilder.externalInstruction(
-          type: widget.type,
-          pdfTitle: widget.title,
-        ),
-      ),
-    );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      TransientSnackBar(
-        content: Text('${widget.type.shortName} instruction copied.'),
-      ),
-    );
   }
 
   void _showError(String message) {
@@ -325,7 +301,11 @@ class _MaterialTypeViewState extends ConsumerState<_MaterialTypeView> {
             ),
             const SizedBox(height: AppSpacing.sm),
             TextButton.icon(
-              onPressed: _copyInstruction,
+              onPressed: () => copyPdfAiInstruction(
+                context,
+                type: widget.type,
+                pdfTitle: widget.title,
+              ),
               icon: const Icon(Icons.copy_outlined),
               label: const Text('Copy instruction'),
             ),

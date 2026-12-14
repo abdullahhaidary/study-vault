@@ -254,6 +254,7 @@ abstract final class StudyNavigator {
       'resourceId': material.id,
       'title': title ?? material.title,
       'filePath': path,
+      'lessonId': material.lessonId,
       'focusPinId': ?focusPinId,
       'initialPage': ?initialPage?.toString(),
     };
@@ -264,6 +265,7 @@ abstract final class StudyNavigator {
   }
 
   static String studyRouteForMime(String mimeType) {
+    if (isVideoMimeType(mimeType)) return AppRoutes.videoStudy;
     if (isImageMimeType(mimeType)) return AppRoutes.imageStudy;
     if (isTextDocumentMimeType(mimeType)) return AppRoutes.markdownStudy;
     if (isInteractiveHtmlMimeType(mimeType)) return AppRoutes.htmlStudy;

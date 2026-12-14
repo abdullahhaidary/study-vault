@@ -13,10 +13,12 @@ import '../../../core/widgets/confirm_delete_dialog.dart';
 import '../../../core/widgets/detail_scaffold.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/group_section.dart';
+import '../../../core/widgets/library_design.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../ai_chat/domain/ai_chat_models.dart';
 import '../../ai_chat/presentation/widgets/ai_discussions_section.dart';
 import '../../ai_questions/presentation/question_sets_screen.dart';
+import '../../classes/data/classes_providers.dart';
 import '../../favorites/presentation/favorite_star_button.dart';
 import '../../flashcards/data/flashcards_providers.dart';
 import '../../flashcards/presentation/flashcards_list_screen.dart';
@@ -33,16 +35,19 @@ import '../../study_schedule/data/study_schedule_providers.dart';
 import '../../study_schedule/domain/schedule_day.dart';
 import '../../study_schedule/presentation/lesson_schedule_tile.dart';
 import '../../study_schedule/presentation/study_schedule_screen.dart';
+import '../../subjects/data/subjects_providers.dart';
 import '../../../core/navigation/study_navigator.dart';
 import '../data/lessons_providers.dart';
 import '../data/materials_providers.dart';
+import 'add_lesson_videos.dart';
 import 'create_lesson_dialog.dart';
 import 'create_markdown_material_dialog.dart';
 import 'download_lesson_material.dart';
 import 'lesson_images_screen.dart';
 import 'lesson_summary_screen.dart';
+import 'widgets/lesson_pdf_preview.dart';
 
-/// Lesson page — attach and open local PDF / text / image study materials.
+/// Lesson page for attaching and opening local study materials.
 class LessonDetailsScreen extends ConsumerWidget {
   const LessonDetailsScreen({super.key, required this.lessonId});
 
@@ -91,15 +96,22 @@ class LessonDetailsScreen extends ConsumerWidget {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             ListTile(
               leading: const Icon(Icons.picture_as_pdf_outlined),
               title: const Text('Attach PDF'),
               subtitle: const Text('Import a PDF file'),
               onTap: () => Navigator.pop(context, 'pdf'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.video_library_outlined),
+              title: const Text('Add videos'),
+              subtitle: const Text('Choose one or more videos to save offline'),
+              onTap: () => Navigator.pop(context, 'videos'),
             ),
             ListTile(
               leading: const Icon(Icons.article_outlined),
@@ -129,6 +141,8 @@ class LessonDetailsScreen extends ConsumerWidget {
     if (!context.mounted || choice == null) return;
     if (choice == 'pdf') {
       await _attachPdf(context, ref);
+    } else if (choice == 'videos') {
+      await addLessonVideos(context, ref, lessonId: lessonId);
     } else if (choice == 'markdown') {
       await _attachMarkdown(context, ref);
     } else if (choice == 'html-file' || choice == 'html-paste') {
@@ -161,8 +175,9 @@ class LessonDetailsScreen extends ConsumerWidget {
 
   Future<void> _openMaterial(
     BuildContext context,
-    LessonMaterial material,
-  ) async {
+    LessonMaterial material, {
+    int? initialPage,
+  }) async {
     final path = await materialAbsolutePath(material);
     if (!context.mounted) return;
 
@@ -172,6 +187,8 @@ class LessonDetailsScreen extends ConsumerWidget {
         'resourceId': material.id,
         'title': material.title,
         'filePath': path,
+        'lessonId': material.lessonId,
+        if (initialPage != null) 'initialPage': initialPage.toString(),
       },
     );
   }
@@ -188,11 +205,12 @@ class LessonDetailsScreen extends ConsumerWidget {
     final confirmed = await confirmDelete(
       context,
       title: 'Remove $kind?',
-      message:
-          '"${material.title}" will be removed from this lesson and deleted '
-          'from local StudyDesk storage. Study Pins, AI materials, and '
-          'quizzes for this attachment will also be removed.'
-          '${hasPersian ? ' Its Persian PDF companion will be removed too.' : ''}',
+      message: isVideoMimeType(material.mimeType)
+          ? 'Remove the saved copy of “${material.title}” from this lesson?'
+          : '"${material.title}" will be removed from this lesson and deleted '
+                'from local StudyDesk storage. Study Pins, AI materials, and '
+                'quizzes for this attachment will also be removed.'
+                '${hasPersian ? ' Its Persian PDF companion will be removed too.' : ''}',
       confirmLabel: 'Remove',
     );
     if (!confirmed) return;
@@ -263,7 +281,7 @@ class LessonDetailsScreen extends ConsumerWidget {
       context,
       title: 'Delete lesson?',
       message:
-          '"${lesson.name}" and all of its PDFs, text documents, images, '
+          '"${lesson.name}" and all of its PDFs, text documents, images, videos, '
           'notes, pins, flashcards, and quizzes will be permanently deleted.',
     );
     if (!confirmed || !context.mounted) return;
@@ -373,6 +391,47 @@ class LessonDetailsScreen extends ConsumerWidget {
         }
 
         final desktop = AppSpacing.isDesktopLayout(context);
+        final subject = desktop
+            ? ref.watch(subjectByIdProvider(lesson.subjectId)).valueOrNull
+            : null;
+        final classItem = subject == null
+            ? null
+            : ref.watch(classByIdProvider(subject.classId)).valueOrNull;
+        final preview = desktop
+            ? materials
+                  .where((material) => isPdfMimeType(material.mimeType))
+                  .firstOrNull
+            : null;
+        // In the toolbar on desktop; under the lesson name on phones, where
+        // the toolbar has no room for it.
+        final progressBadge = LessonProgressBadge(
+          status: LessonProgressStatus.fromStorage(lesson.progressStatus),
+          onSelected: (status) async {
+            final added = await setLessonProgress(
+              ref,
+              lesson: lesson,
+              status: status,
+            );
+            if (!added) return;
+            final entry = await ref
+                .read(studyScheduleRepositoryProvider)
+                .entryFor(lesson.id);
+            if (entry == null || !context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              TransientSnackBar(
+                content: Text(
+                  'Added to your Study Schedule. First review '
+                  '${ScheduleDay.relative(entry.dueOn).toLowerCase()} '
+                  '(${ScheduleDay.short(entry.dueOn)}).',
+                ),
+                action: SnackBarAction(
+                  label: 'View',
+                  onPressed: () => StudyScheduleScreen.open(context),
+                ),
+              ),
+            );
+          },
+        );
         final materialsBody = _materialsBody(context, ref, materialsAsync);
         final studyTools = _studyTools(
           context,
@@ -382,11 +441,38 @@ class LessonDetailsScreen extends ConsumerWidget {
           flashcardCount: flashcardCount,
           bookmarkCount: bookmarkCount,
           imageSubtitle: imageSubtitle,
+          desktop: desktop,
+        );
+        final review = ReviewEntryButton(
+          scope: ReviewScope(
+            type: ReviewScopeType.lesson,
+            id: lessonId,
+            title: lesson.name,
+          ),
+        );
+        final schedule = LessonScheduleTile(lessonId: lessonId);
+        final discussions = AiDiscussionsSection(
+          kind: AiContextKind.lesson,
+          id: lessonId,
         );
 
         return DetailScaffold(
           title: lesson.name,
           description: lesson.description,
+          libraryAncestors: [
+            if (classItem != null)
+              (
+                title: classItem.name,
+                route: AppRoutes.classDetails,
+                id: classItem.id,
+              ),
+            if (subject != null)
+              (
+                title: subject.name,
+                route: AppRoutes.subjectDetails,
+                id: subject.id,
+              ),
+          ],
           actions: [
             IconButton(
               tooltip: 'Search this lesson',
@@ -399,34 +485,7 @@ class LessonDetailsScreen extends ConsumerWidget {
                 ),
               ),
             ),
-            LessonProgressBadge(
-              status: LessonProgressStatus.fromStorage(lesson.progressStatus),
-              onSelected: (status) async {
-                final added = await setLessonProgress(
-                  ref,
-                  lesson: lesson,
-                  status: status,
-                );
-                if (!added) return;
-                final entry = await ref
-                    .read(studyScheduleRepositoryProvider)
-                    .entryFor(lesson.id);
-                if (entry == null || !context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  TransientSnackBar(
-                    content: Text(
-                      'Added to your Study Schedule. First review '
-                      '${ScheduleDay.relative(entry.dueOn).toLowerCase()} '
-                      '(${ScheduleDay.short(entry.dueOn)}).',
-                    ),
-                    action: SnackBarAction(
-                      label: 'View',
-                      onPressed: () => StudyScheduleScreen.open(context),
-                    ),
-                  ),
-                );
-              },
-            ),
+            if (desktop) progressBadge,
             FavoriteStarButton(
               entityType: FavoriteEntityType.lesson,
               entityId: lessonId,
@@ -466,91 +525,159 @@ class LessonDetailsScreen extends ConsumerWidget {
               ],
             ),
           ],
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _showAttachOptions(context, ref),
-            icon: const Icon(Icons.attach_file),
-            label: const Text('Add attachment'),
-          ),
-          bodySlivers: [
-            SliverToBoxAdapter(
-              child: DetailContent(
-                bottom: AppSpacing.sm,
-                child: ReviewEntryButton(
-                  scope: ReviewScope(
-                    type: ReviewScopeType.lesson,
-                    id: lessonId,
-                    title: lesson.name,
-                  ),
+          floatingActionButton: desktop
+              ? null
+              : FloatingActionButton.extended(
+                  onPressed: () => _showAttachOptions(context, ref),
+                  icon: const Icon(Icons.attach_file),
+                  label: const Text('Add attachment'),
                 ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: DetailContent(
-                bottom: 0,
-                child: LessonScheduleTile(lessonId: lessonId),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: DetailContent(
-                bottom: AppSpacing.md,
-                child: AiDiscussionsSection(
-                  kind: AiContextKind.lesson,
-                  id: lessonId,
-                ),
-              ),
-            ),
-            if (desktop)
-              SliverToBoxAdapter(
-                child: DetailContent(
-                  bottom: AppSpacing.md,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const SectionHeader(title: 'Materials'),
-                            materialsBody,
-                          ],
-                        ),
+          bodySlivers: desktop
+              ? [
+                  SliverToBoxAdapter(
+                    child: DetailContent(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 64,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (preview != null) ...[
+                                  LessonPdfPreview(
+                                    key: ValueKey((
+                                      preview.id,
+                                      preview.storedFileName,
+                                    )),
+                                    material: preview,
+                                    onOpen: (page) => _openMaterial(
+                                      context,
+                                      preview,
+                                      initialPage: page,
+                                    ),
+                                    onDownload: () => downloadLessonMaterial(
+                                      context,
+                                      ref,
+                                      preview,
+                                    ),
+                                  ),
+                                  const SizedBox(height: AppSpacing.lg),
+                                ],
+                                const LibraryHeading('Materials', size: 25),
+                                materialsBody,
+                                const SizedBox(height: AppSpacing.md),
+                                review,
+                                schedule,
+                                discussions,
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            flex: 36,
+                            child: Card(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: preview == null
+                                      ? 0
+                                      : LessonPdfPreview.heightOf(context),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(AppSpacing.sm),
+                                  child: Column(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Text(
+                                            'Study tools',
+                                            style: librarySerif(
+                                              25,
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurface,
+                                            ),
+                                          ),
+                                          const SizedBox(height: AppSpacing.sm),
+                                          studyTools,
+                                        ],
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          top: AppSpacing.xl,
+                                        ),
+                                        child: FilledButton.icon(
+                                          onPressed: () =>
+                                              _showAttachOptions(context, ref),
+                                          style: FilledButton.styleFrom(
+                                            textStyle: librarySerif(16),
+                                          ),
+                                          icon: const Icon(Icons.attach_file),
+                                          label: const Text('Add attachment'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: AppSpacing.xl),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const SectionHeader(title: 'Study tools'),
-                            studyTools,
-                          ],
-                        ),
+                    ),
+                  ),
+                ]
+              : [
+                  SliverToBoxAdapter(
+                    child: DetailContent(
+                      bottom: AppSpacing.sm,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: progressBadge,
+                      ),
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: DetailContent(bottom: AppSpacing.sm, child: review),
+                  ),
+                  SliverToBoxAdapter(
+                    child: DetailContent(bottom: 0, child: schedule),
+                  ),
+                  SliverToBoxAdapter(
+                    child: DetailContent(
+                      bottom: AppSpacing.md,
+                      child: discussions,
+                    ),
+                  ),
+                  _ContiguousSliver(
+                    children: [
+                      const DetailContent(
+                        bottom: AppSpacing.xs,
+                        child: SectionHeader(title: 'Materials'),
+                      ),
+                      DetailContent(
+                        bottom: AppSpacing.md,
+                        child: materialsBody,
                       ),
                     ],
                   ),
-                ),
-              )
-            else ...[
-              _ContiguousSliver(
-                children: [
-                  DetailContent(
-                    bottom: AppSpacing.xs,
-                    child: const SectionHeader(title: 'Materials'),
+                  _ContiguousSliver(
+                    children: [
+                      const DetailContent(
+                        bottom: AppSpacing.xs,
+                        child: SectionHeader(title: 'Study tools'),
+                      ),
+                      DetailContent(bottom: AppSpacing.md, child: studyTools),
+                    ],
                   ),
-                  DetailContent(bottom: AppSpacing.md, child: materialsBody),
+                  const SliverToBoxAdapter(child: SizedBox(height: 72)),
                 ],
-              ),
-              _ContiguousSliver(
-                children: [
-                  DetailContent(
-                    bottom: AppSpacing.xs,
-                    child: const SectionHeader(title: 'Study tools'),
-                  ),
-                  DetailContent(bottom: AppSpacing.md, child: studyTools),
-                ],
-              ),
-            ],
-            const SliverToBoxAdapter(child: SizedBox(height: 72)),
-          ],
         );
       },
     );
@@ -564,6 +691,7 @@ class LessonDetailsScreen extends ConsumerWidget {
     required int? flashcardCount,
     required int? bookmarkCount,
     required String imageSubtitle,
+    required bool desktop,
   }) {
     return Column(
       children: [
@@ -637,19 +765,21 @@ class LessonDetailsScreen extends ConsumerWidget {
             materialsAsync.valueOrNull ?? const [],
           ),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        NotesListSection.lesson(lessonId: lessonId),
-        const SizedBox(height: AppSpacing.xs),
-        _StudyToolTile(
-          icon: Icons.bookmark_outline,
-          title: 'Bookmarks',
-          subtitle: bookmarkCount == null
-              ? 'Saved pages'
-              : bookmarkCount == 1
-              ? '1 bookmark'
-              : '$bookmarkCount bookmarks',
-          interactive: false,
-        ),
+        SizedBox(height: desktop ? AppSpacing.lg : AppSpacing.xs),
+        if (desktop) const Divider(),
+        NotesListSection.lesson(lessonId: lessonId, inSidebar: desktop),
+        // A count only, so it is shown once there is something to count.
+        if (bookmarkCount != null && bookmarkCount > 0) ...[
+          const SizedBox(height: AppSpacing.xs),
+          _StudyToolTile(
+            icon: Icons.bookmark_outline,
+            title: 'Bookmarks',
+            subtitle: bookmarkCount == 1
+                ? '1 bookmark'
+                : '$bookmarkCount bookmarks',
+            interactive: false,
+          ),
+        ],
       ],
     );
   }
@@ -671,13 +801,13 @@ class LessonDetailsScreen extends ConsumerWidget {
         final documents = [
           for (final material in materials)
             if (isDocumentMimeType(material.mimeType) ||
+                isVideoMimeType(material.mimeType) ||
                 isInteractiveHtmlMimeType(material.mimeType))
               material,
         ];
         if (documents.isEmpty) {
           return Text(
-            'No documents yet. Attach a PDF, add a text document, or add an '
-            'interactive HTML page to study here.',
+            'Add a PDF, video, text document, or interactive HTML page.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -788,7 +918,9 @@ class _MaterialTile extends ConsumerWidget {
     return GroupedItemTile(
       title: material.title,
       subtitle: subtitle,
-      icon: isHtml
+      icon: isVideoMimeType(material.mimeType)
+          ? Icons.play_circle_outline
+          : isHtml
           ? Icons.web_outlined
           : isTextDocumentMimeType(material.mimeType)
           ? Icons.article_outlined
@@ -829,6 +961,10 @@ class LessonProgressBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = _colorFor(status, theme.colorScheme);
+    final prominent =
+        AppSpacing.isDesktopLayout(context) &&
+        status != LessonProgressStatus.notStarted;
+    final foreground = prominent ? theme.colorScheme.onPrimary : color;
 
     return PopupMenuButton<LessonProgressStatus>(
       tooltip: 'Change progress',
@@ -863,28 +999,30 @@ class LessonProgressBadge extends StatelessWidget {
         button: true,
         label: 'Progress: ${status.label}',
         child: Container(
-          height: 32,
+          height: prominent ? 36 : 32,
           margin: const EdgeInsets.symmetric(horizontal: AppSpacing.xxs),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(16),
+            color: prominent
+                ? theme.colorScheme.primary
+                : color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(prominent ? 10 : 16),
             border: Border.all(color: color.withValues(alpha: 0.35)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(_iconFor(status), size: 16, color: color),
+              Icon(_iconFor(status), size: 16, color: foreground),
               const SizedBox(width: AppSpacing.xxs),
               Text(
                 status.label,
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: color,
+                  color: foreground,
                   fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(width: 2),
-              Icon(Icons.arrow_drop_down, size: 18, color: color),
+              Icon(Icons.expand_more, size: 18, color: foreground),
             ],
           ),
         ),
@@ -946,6 +1084,7 @@ class _StudyToolTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final enabled = interactive && onTap != null;
+    final desktop = AppSpacing.isDesktopLayout(context);
 
     return Material(
       color: theme.colorScheme.surface,
@@ -954,54 +1093,78 @@ class _StudyToolTile extends StatelessWidget {
         side: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AppTouch.min),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: AppSpacing.xs,
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 22,
-                  color: enabled
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.outline,
+      child: Stack(
+        children: [
+          InkWell(
+            onTap: enabled ? onTap : null,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: desktop ? 55 : AppTouch.min,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: AppSpacing.xs,
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: enabled
-                              ? theme.colorScheme.onSurface
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
+                child: Row(
+                  children: [
+                    Icon(
+                      icon,
+                      size: desktop ? 24 : 22,
+                      color: enabled
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.outline,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: desktop
+                                ? librarySerif(
+                                    15,
+                                    color: enabled
+                                        ? theme.colorScheme.onSurface
+                                        : theme.colorScheme.onSurfaceVariant,
+                                  )
+                                : theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: enabled
+                                        ? theme.colorScheme.onSurface
+                                        : theme.colorScheme.onSurfaceVariant,
+                                  ),
+                          ),
+                          Text(
+                            subtitle,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
+                    ),
+                    if (trailing != null)
+                      const SizedBox(width: AppTouch.min, height: AppTouch.min),
+                    if (enabled)
+                      Icon(
+                        Icons.chevron_right,
+                        color: theme.colorScheme.outline,
                       ),
-                    ],
-                  ),
+                  ],
                 ),
-                ?trailing,
-                if (enabled)
-                  Icon(Icons.chevron_right, color: theme.colorScheme.outline),
-              ],
+              ),
             ),
           ),
-        ),
+          if (trailing != null)
+            PositionedDirectional(
+              end: AppSpacing.sm + (enabled ? 24 : 0),
+              top: 0,
+              bottom: 0,
+              child: Center(child: trailing),
+            ),
+        ],
       ),
     );
   }

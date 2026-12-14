@@ -3,6 +3,23 @@ import 'package:path/path.dart' as p;
 const kMarkdownMimeType = 'text/markdown';
 const kPlainTextMimeType = 'text/plain';
 
+const videoMimeTypes = {
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.mkv': 'video/x-matroska',
+  '.3gp': 'video/3gpp',
+  '.3gpp': 'video/3gpp',
+  '.avi': 'video/x-msvideo',
+  '.mpeg': 'video/mpeg',
+  '.mpg': 'video/mpeg',
+  '.ts': 'video/mp2t',
+};
+
+bool isVideoMimeType(String mimeType) =>
+    mimeType.toLowerCase().startsWith('video/');
+
 /// One self-contained interactive HTML page.
 const kHtmlMimeType = 'text/html';
 
@@ -60,6 +77,7 @@ String materialKindLabel(String mimeType) {
   if (isMarkdownMimeType(mimeType)) return 'Markdown';
   if (isPlainTextMimeType(mimeType)) return 'Text';
   if (isImageMimeType(mimeType)) return 'Image';
+  if (isVideoMimeType(mimeType)) return 'Video';
   if (isHtmlPageMimeType(mimeType)) return 'Interactive HTML';
   if (isHtmlBundleMimeType(mimeType)) return 'Interactive HTML bundle';
   return 'File';
@@ -77,6 +95,6 @@ String guessMimeType(String fileName) {
     '.gif' => 'image/gif',
     '.webp' => 'image/webp',
     '.bmp' => 'image/bmp',
-    _ => 'application/octet-stream',
+    _ => videoMimeTypes[ext] ?? 'application/octet-stream',
   };
 }

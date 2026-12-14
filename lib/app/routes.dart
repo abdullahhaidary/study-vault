@@ -12,6 +12,7 @@ import '../features/lessons/presentation/lesson_images_screen.dart';
 import '../features/lessons/presentation/lesson_summary_screen.dart';
 import '../features/lessons/presentation/markdown_study_screen.dart';
 import '../features/lessons/presentation/pdf_study_screen.dart';
+import '../features/lessons/presentation/video_study_screen.dart';
 import '../features/manual_entry/presentation/manual_entry_import_screen.dart';
 import '../features/ai_questions/presentation/question_sets_screen.dart';
 import '../features/favorites/presentation/favorites_screen.dart';
@@ -39,6 +40,7 @@ abstract final class AppRoutes {
   static const lessonDetails = '/lesson';
   static const pdfStudy = '/pdf-study';
   static const imageStudy = '/image-study';
+  static const videoStudy = '/video-study';
   static const markdownStudy = '/markdown-study';
   static const htmlStudy = '/html-study';
   static const search = '/search';
@@ -238,6 +240,18 @@ Route<dynamic>? onGenerateRoute(RouteSettings settings) {
           filePath: args['filePath']!,
           focusPinId: args['focusPinId'],
           initialPage: int.tryParse(args['initialPage'] ?? ''),
+        ),
+      );
+
+    case AppRoutes.videoStudy:
+      final args = settings.arguments as Map<String, String>;
+      return MaterialPageRoute(
+        settings: settings,
+        builder: (_) => VideoStudyScreen(
+          resourceId: args['resourceId']!,
+          title: args['title']!,
+          filePath: args['filePath']!,
+          lessonId: args['lessonId'],
         ),
       );
 

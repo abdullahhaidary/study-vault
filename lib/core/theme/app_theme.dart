@@ -8,34 +8,49 @@ import 'app_spacing.dart';
 class AppTheme {
   AppTheme._();
 
+  static ThemeData forDesktop(ThemeData theme) => theme.copyWith(
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.linux: _DesktopPageTransition(),
+        TargetPlatform.macOS: _DesktopPageTransition(),
+        TargetPlatform.windows: _DesktopPageTransition(),
+      },
+    ),
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
+    hoverColor: theme.colorScheme.onSurface.withValues(alpha: 0.05),
+  );
+
   /// Day / light study workspace.
   static ThemeData get light {
-    const primary = AppColors.navy;
-    const gold = AppColors.gold;
+    const primary = AppColors.forest;
 
     final colorScheme =
         ColorScheme.fromSeed(
           seedColor: primary,
           brightness: Brightness.light,
           primary: primary,
-          onPrimary: Colors.white,
-          secondary: AppColors.navyDark,
-          tertiary: gold,
+          onPrimary: AppColors.ivory,
+          primaryContainer: AppColors.forestSoft,
+          onPrimaryContainer: AppColors.ink,
+          secondary: AppColors.forestDark,
+          // Darker than the brand gold so white text on it stays readable.
+          tertiary: const Color(0xFF96690A),
           onTertiary: Colors.white,
           surface: AppColors.surface,
-          onSurface: const Color(0xFF1A2330),
+          onSurface: AppColors.ink,
           onSurfaceVariant: AppColors.onSurfaceMuted,
-          outline: const Color(0xFFB0B8C1),
+          outline: const Color(0xFF877F70),
           outlineVariant: AppColors.outlineSubtle,
           error: const Color(0xFFB3261E),
         ).copyWith(
           surfaceContainerLowest: AppColors.surface,
           surfaceContainerLow: AppColors.scaffold,
           surfaceContainer: AppColors.surfaceMuted,
-          surfaceContainerHigh: const Color(0xFFE8EBEF),
-          surfaceContainerHighest: const Color(0xFFE2E6EB),
+          surfaceContainerHigh: const Color(0xFFEAE1D1),
+          surfaceContainerHighest: const Color(0xFFE3D8C6),
           tertiaryContainer: AppColors.goldSoft,
-          onTertiaryContainer: AppColors.gold,
+          onTertiaryContainer: const Color(0xFF5A4100),
         );
 
     return _build(
@@ -53,32 +68,34 @@ class AppTheme {
 
   /// Night / dark study workspace.
   static ThemeData get dark {
-    const primary = AppColors.navyLight;
+    const primary = AppColors.forestLight;
     const gold = AppColors.gold;
 
     final colorScheme =
         ColorScheme.fromSeed(
-          seedColor: AppColors.navy,
+          seedColor: AppColors.forest,
           brightness: Brightness.dark,
           primary: primary,
-          onPrimary: const Color(0xFF0B1A26),
-          secondary: const Color(0xFF8FB4D1),
+          onPrimary: AppColors.forestDark,
+          primaryContainer: AppColors.forestSoftDark,
+          onPrimaryContainer: const Color(0xFFDAEBD5),
+          secondary: const Color(0xFFC1CBA7),
           tertiary: gold,
           onTertiary: const Color(0xFF1A1408),
           surface: AppColors.surfaceDark,
-          onSurface: const Color(0xFFE8ECF1),
+          onSurface: const Color(0xFFFFF4E0),
           onSurfaceVariant: AppColors.onSurfaceMutedDark,
-          outline: const Color(0xFF4A5868),
+          outline: const Color(0xFF8A9789),
           outlineVariant: AppColors.outlineSubtleDark,
           error: const Color(0xFFFFB4AB),
         ).copyWith(
           surfaceContainerLowest: AppColors.scaffoldDark,
           surfaceContainerLow: AppColors.surfaceDark,
           surfaceContainer: AppColors.surfaceMutedDark,
-          surfaceContainerHigh: const Color(0xFF2A3545),
-          surfaceContainerHighest: const Color(0xFF334155),
+          surfaceContainerHigh: const Color(0xFF303F32),
+          surfaceContainerHighest: const Color(0xFF3A493C),
           tertiaryContainer: AppColors.goldSoftDark,
-          onTertiaryContainer: gold,
+          onTertiaryContainer: const Color(0xFFF1D488),
         );
 
     return _build(
@@ -115,8 +132,7 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: scaffoldBackground,
       textTheme: textTheme,
-      // Prefer system fonts that cover Persian/Arabic without bundling a
-      // custom face. English typography stays on the platform default.
+      // Use platform fonts for body text and Persian/Arabic fallback.
       fontFamilyFallback: const [
         'Noto Sans Arabic',
         'Noto Naskh Arabic',
@@ -145,7 +161,9 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0.5,
         shadowColor: colorScheme.shadow.withValues(alpha: 0.06),
+        // The base text theme has no sizes yet, so titles fell back to 14.
         titleTextStyle: textTheme.titleLarge?.copyWith(
+          fontSize: 20,
           fontWeight: FontWeight.w600,
           color: colorScheme.onSurface,
         ),
@@ -279,6 +297,7 @@ class AppTheme {
         elevation: 2,
         shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
         titleTextStyle: textTheme.titleLarge?.copyWith(
+          fontSize: 20,
           fontWeight: FontWeight.w600,
           color: colorScheme.onSurface,
         ),
@@ -303,7 +322,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         height: 68,
-        indicatorColor: primary.withValues(alpha: 0.12),
+        indicatorColor: colorScheme.primaryContainer,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return textTheme.labelMedium?.copyWith(
@@ -322,7 +341,7 @@ class AppTheme {
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: surface,
         elevation: 0,
-        indicatorColor: primary.withValues(alpha: 0.12),
+        indicatorColor: colorScheme.primaryContainer,
         selectedIconTheme: IconThemeData(color: primary, size: 22),
         unselectedIconTheme: IconThemeData(
           color: colorScheme.onSurfaceVariant,
@@ -363,21 +382,25 @@ class AppTheme {
   static TextTheme _textTheme(TextTheme base) {
     return base.copyWith(
       displaySmall: base.displaySmall?.copyWith(
-        fontWeight: FontWeight.w600,
+        fontFamily: 'Study Serif',
+        fontWeight: FontWeight.bold,
         letterSpacing: -0.25,
         height: 1.2,
       ),
       headlineMedium: base.headlineMedium?.copyWith(
-        fontWeight: FontWeight.w600,
+        fontFamily: 'Study Serif',
+        fontWeight: FontWeight.bold,
         letterSpacing: -0.2,
         height: 1.25,
       ),
       headlineSmall: base.headlineSmall?.copyWith(
-        fontWeight: FontWeight.w600,
+        fontFamily: 'Study Serif',
+        fontWeight: FontWeight.bold,
         height: 1.3,
       ),
       titleLarge: base.titleLarge?.copyWith(
-        fontWeight: FontWeight.w600,
+        fontFamily: 'Study Serif',
+        fontWeight: FontWeight.bold,
         height: 1.3,
       ),
       titleMedium: base.titleMedium?.copyWith(
@@ -395,4 +418,23 @@ class AppTheme {
       labelMedium: base.labelMedium?.copyWith(fontWeight: FontWeight.w500),
     );
   }
+}
+
+class _DesktopPageTransition extends PageTransitionsBuilder {
+  const _DesktopPageTransition();
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
 }

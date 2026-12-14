@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/transient_snack_bar.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/library_design.dart';
 import '../../../core/navigation/shell_tab.dart';
 import '../../../core/widgets/desktop_frame.dart';
 import '../../ai_generation_queue/data/ai_generation_providers.dart';
@@ -260,7 +262,7 @@ class AccountSwitcherButton extends ConsumerWidget {
       -origin,
     );
     final accounts = ref.read(libraryAccountsProvider);
-    final primary = Theme.of(context).colorScheme.primary;
+    final primary = Theme.of(navigator.context).colorScheme.primary;
     final choice = await showMenu<_AccountMenuChoice>(
       context: navigator.context,
       position: RelativeRect.fromRect(anchor, Offset.zero & overlay.size),
@@ -315,7 +317,6 @@ class AccountSwitcherButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final active = ref.watch(activeLibraryAccountProvider);
-    final theme = Theme.of(context);
     return Semantics(
       button: true,
       label: 'Account: ${active.name}. Switch account',
@@ -326,19 +327,30 @@ class AccountSwitcherButton extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.all(6),
           child: showName
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
+              ? Row(
                   children: [
-                    LibraryAccountAvatar(account: active),
-                    const SizedBox(height: 4),
-                    SizedBox(
-                      width: 96,
+                    CircleAvatar(
+                      radius: 17,
+                      backgroundColor: AppColors.ivory,
+                      foregroundColor: AppColors.ink,
+                      child: Text(active.initials, style: librarySerif(16)),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
                       child: Text(
                         active.name,
-                        textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall,
+                        style: librarySerif(
+                          16,
+                          color: AppColors.ivory,
+                          weight: FontWeight.normal,
+                        ),
                       ),
+                    ),
+                    const Icon(
+                      Icons.expand_more,
+                      size: 18,
+                      color: AppColors.ivory,
                     ),
                   ],
                 )

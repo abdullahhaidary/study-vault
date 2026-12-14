@@ -7,19 +7,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/routes.dart';
 import '../../../core/widgets/auto_direction_text.dart';
 import '../../../core/widgets/confirm_delete_dialog.dart';
+import '../../../core/widgets/library_design.dart';
 import '../../lessons/domain/lesson_summary.dart';
 import '../data/notes_providers.dart';
 
 /// Reusable compact note list for subject and lesson detail screens.
 class NotesListSection extends ConsumerWidget {
   const NotesListSection.subject({super.key, required this.subjectId})
-    : lessonId = null;
+    : lessonId = null,
+      inSidebar = false;
 
-  const NotesListSection.lesson({super.key, required this.lessonId})
-    : subjectId = null;
+  const NotesListSection.lesson({
+    super.key,
+    required this.lessonId,
+    this.inSidebar = false,
+  }) : subjectId = null;
 
   final String? subjectId;
   final String? lessonId;
+  final bool inSidebar;
 
   Future<void> _create(BuildContext context, WidgetRef ref) async {
     final note = await createStudyNote(
@@ -74,13 +80,16 @@ class NotesListSection extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Text(
-                  'Notes',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+                Expanded(
+                  child: Text(
+                    'Notes',
+                    style: inSidebar
+                        ? librarySerif(23, color: theme.colorScheme.onSurface)
+                        : theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                   ),
                 ),
-                const Spacer(),
                 IconButton(
                   tooltip: 'Search notes',
                   icon: const Icon(Icons.search),
@@ -99,13 +108,38 @@ class NotesListSection extends ConsumerWidget {
                   ),
                 ),
                 TextButton.icon(
+                  style: inSidebar
+                      ? TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                        )
+                      : null,
                   onPressed: () => _create(context, ref),
                   icon: const Icon(Icons.add),
                   label: const Text('New Note'),
                 ),
               ],
             ),
-            if (items.isEmpty)
+            if (items.isEmpty && inSidebar)
+              SizedBox(
+                width: double.infinity,
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 37),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.sticky_note_2_outlined,
+                          size: 30,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(height: 6),
+                        const Text('No notes yet'),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else if (items.isEmpty)
               Text(
                 'No notes yet',
                 style: theme.textTheme.bodyMedium?.copyWith(

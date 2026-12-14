@@ -38,7 +38,7 @@ class BackupUiController extends StateNotifier<BackupProgress> {
   }
 
   Future<void> createAndExportBackup() async {
-    if (_isBusy) return;
+    if (state.phase.isBusy) return;
 
     try {
       final db = _ref.read(databaseProvider);
@@ -88,7 +88,7 @@ class BackupUiController extends StateNotifier<BackupProgress> {
 
   /// Pick a backup and validate it. Stores path for a later confirmed restore.
   Future<BackupManifest?> pickAndValidateBackup() async {
-    if (_isBusy) return null;
+    if (state.phase.isBusy) return null;
 
     try {
       final file = await _service.pickBackupFile();
@@ -119,7 +119,7 @@ class BackupUiController extends StateNotifier<BackupProgress> {
   Future<bool> confirmRestorePending() async {
     final file = _pendingRestoreFile;
     if (file == null) return false;
-    if (_isBusy) return false;
+    if (state.phase.isBusy) return false;
 
     state = const BackupProgress(
       phase: BackupPhase.restoring,
@@ -161,22 +161,6 @@ class BackupUiController extends StateNotifier<BackupProgress> {
         message: 'Restore failed.',
       );
       return false;
-    }
-  }
-
-  bool get _isBusy {
-    switch (state.phase) {
-      case BackupPhase.preparingDatabase:
-      case BackupPhase.collectingFiles:
-      case BackupPhase.packaging:
-      case BackupPhase.exporting:
-      case BackupPhase.validating:
-      case BackupPhase.restoring:
-        return true;
-      case BackupPhase.idle:
-      case BackupPhase.success:
-      case BackupPhase.error:
-        return false;
     }
   }
 }

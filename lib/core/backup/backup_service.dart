@@ -23,7 +23,17 @@ enum BackupPhase {
   validating,
   restoring,
   success,
-  error,
+  error;
+
+  bool get isBusy => switch (this) {
+    preparingDatabase ||
+    collectingFiles ||
+    packaging ||
+    exporting ||
+    validating ||
+    restoring => true,
+    idle || success || error => false,
+  };
 }
 
 @immutable

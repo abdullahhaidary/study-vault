@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -75,40 +74,19 @@ class _PdfAiMaterialsSheetState extends ConsumerState<PdfAiMaterialsSheet> {
   }
 
   Future<void> _importJson(PdfAiMaterialType type) async {
-    final markdown = await showPdfAiManualImportDialog(
-      context,
-      type: type,
-      pdfTitle: widget.title,
-    );
-    if (markdown == null || !mounted) return;
     try {
-      final created = await ref
-          .read(pdfAiMaterialServiceProvider)
-          .importManual(
-            materialId: widget.materialId,
-            type: type,
-            content: markdown,
-          );
-      if (!mounted) return;
+      final created = await importPdfAiMaterial(
+        context,
+        ref,
+        materialId: widget.materialId,
+        type: type,
+        pdfTitle: widget.title,
+      );
+      if (created == null || !mounted) return;
       await _open(type, created.id);
     } on Object catch (error) {
       _showError(error.toString());
     }
-  }
-
-  Future<void> _copyInstruction(PdfAiMaterialType type) async {
-    await Clipboard.setData(
-      ClipboardData(
-        text: PdfAiPromptBuilder.externalInstruction(
-          type: type,
-          pdfTitle: widget.title,
-        ),
-      ),
-    );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      TransientSnackBar(content: Text('${type.shortName} instruction copied.')),
-    );
   }
 
   Future<void> _generate(PdfAiMaterialType type) async {
@@ -236,7 +214,11 @@ class _PdfAiMaterialsSheetState extends ConsumerState<PdfAiMaterialsSheet> {
                             ),
                           ),
                           onAddFromJson: () => _importJson(type),
-                          onCopyInstruction: () => _copyInstruction(type),
+                          onCopyInstruction: () => copyPdfAiInstruction(
+                            context,
+                            type: type,
+                            pdfTitle: widget.title,
+                          ),
                         ),
                       ),
                     const SizedBox(height: AppSpacing.sm),

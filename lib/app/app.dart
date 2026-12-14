@@ -4,6 +4,7 @@ import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/ai_generation_queue/presentation/generation_queue_host.dart';
+import '../core/theme/app_spacing.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/theme_mode_provider.dart';
 import '../core/widgets/desktop_frame.dart';
@@ -23,20 +24,25 @@ class StudyVaultApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode:
-          ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.system,
+      themeMode: ref.watch(themeModeProvider).valueOrNull ?? ThemeMode.system,
       navigatorKey: appNavigatorKey,
       navigatorObservers: [appRouteObserver],
       initialRoute: AppRoutes.home,
       onGenerateRoute: onGenerateRoute,
       builder: (context, child) {
-        return GenerationQueueHost(
-          child: ColoredBox(
-            color: Theme.of(context).colorScheme.surface,
-            child: SystemBottomSafeArea(
-              child: DesktopFrame(
-                child: StudyWorkspaceHost(
-                  child: child ?? const SizedBox.shrink(),
+        final theme = Theme.of(context);
+        return Theme(
+          data: AppSpacing.isDesktopLayout(context)
+              ? AppTheme.forDesktop(theme)
+              : theme,
+          child: GenerationQueueHost(
+            child: ColoredBox(
+              color: theme.colorScheme.surface,
+              child: SystemBottomSafeArea(
+                child: DesktopFrame(
+                  child: StudyWorkspaceHost(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),

@@ -9,9 +9,11 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:study_vault/core/database/app_database.dart';
 import 'package:study_vault/core/database/database_provider.dart';
+import 'package:study_vault/core/storage/study_vault_paths.dart';
 import 'package:study_vault/features/lessons/data/bookmarks_providers.dart';
 import 'package:study_vault/features/lessons/data/materials_providers.dart';
 import 'package:study_vault/features/lessons/presentation/pdf_study_screen.dart';
+import 'package:study_vault/features/lessons/presentation/widgets/lesson_pdf_preview.dart';
 import 'package:study_vault/features/pdf_ai_materials/data/pdf_ai_material_providers.dart';
 import 'package:study_vault/features/reference_books/data/book_providers.dart';
 import 'package:study_vault/features/study_pins/data/pin_categories_providers.dart';
@@ -137,6 +139,56 @@ void main() {
       },
     );
   }
+
+  testWidgets('lesson PDF preview opens the full reader at the current page', (
+    tester,
+  ) async {
+    StudyVaultPaths.useLibraryRoot(directory);
+    addTearDown(() => StudyVaultPaths.useLibraryRoot(null));
+    final storedFile = File(
+      '${directory.path}/study_vault_files/lessons/lecture/preview.pdf',
+    );
+    await tester.runAsync(() async {
+      await storedFile.parent.create(recursive: true);
+      await file.copy(storedFile.path);
+    });
+    final time = DateTime(2026);
+    int? openedPage;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LessonPdfPreview(
+            material: LessonMaterial(
+              id: 'preview',
+              lessonId: 'lecture',
+              title: 'Lecture.pdf',
+              originalFileName: 'Lecture.pdf',
+              storedFileName: 'preview.pdf',
+              mimeType: 'application/pdf',
+              sortOrder: 0,
+              pageOffset: 0,
+              createdAt: time,
+              updatedAt: time,
+            ),
+            onOpen: (page) => openedPage = page,
+            onDownload: () {},
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 100 && find.text('1 / 5').evaluate().isEmpty; i++) {
+      await frames(tester, 1);
+    }
+    expect(find.text('1 / 5'), findsOneWidget);
+    await tester.tap(find.byTooltip('Next page'));
+    await frames(tester, 20);
+    expect(find.text('2 / 5'), findsOneWidget);
+    await tester.tap(find.byTooltip('Open full reader'));
+    expect(openedPage, 2);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await frames(tester);
+  });
 }
 
 List<int> _pdf() {

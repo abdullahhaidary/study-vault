@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,14 +14,25 @@ import 'package:study_vault/core/theme/app_spacing.dart';
 import 'package:study_vault/core/widgets/desktop_frame.dart';
 import 'package:study_vault/core/widgets/responsive_grid.dart';
 import 'package:study_vault/features/ai_chat/presentation/ai_chat_screen.dart';
+import 'package:study_vault/features/classes/data/classes_providers.dart';
 import 'package:study_vault/features/flashcards/presentation/flashcards_list_screen.dart';
+import 'package:study_vault/features/lessons/data/lesson_groups_providers.dart';
+import 'package:study_vault/features/lessons/data/lessons_providers.dart';
+import 'package:study_vault/features/lessons/data/materials_providers.dart';
+import 'package:study_vault/features/notes/data/notes_providers.dart';
 import 'package:study_vault/features/search/presentation/search_screen.dart';
 import 'package:study_vault/features/study_review/presentation/recent_reviews_screen.dart';
 import 'package:study_vault/features/study_review/presentation/review_setup_screen.dart';
 import 'package:study_vault/features/study_schedule/presentation/study_schedule_screen.dart';
 import 'package:study_vault/features/study_workspace/data/study_workspace_providers.dart';
+import 'package:study_vault/features/subjects/data/subject_groups_providers.dart';
+import 'package:study_vault/features/subjects/data/subjects_providers.dart';
 
-Future<AppDatabase> _pumpApp(WidgetTester tester, Size size) async {
+Future<AppDatabase> _pumpApp(
+  WidgetTester tester,
+  Size size, {
+  List<Override> overrides = const [],
+}) async {
   SharedPreferences.setMockInitialValues({});
   FlutterSecureStorage.setMockInitialValues({});
   tester.view.physicalSize = size;
@@ -28,7 +41,7 @@ Future<AppDatabase> _pumpApp(WidgetTester tester, Size size) async {
   final db = AppDatabase.forTesting(NativeDatabase.memory());
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [databaseProvider.overrideWithValue(db)],
+      overrides: [databaseProvider.overrideWithValue(db), ...overrides],
       child: const StudyVaultApp(),
     ),
   );
@@ -126,12 +139,44 @@ void main() {
       expect(find.text('Review'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Add Class'), findsWidgets);
 
-      await tester.tap(find.text('Search'));
+      final searchDestination = find.descendant(
+        of: find.byType(NavigationRail),
+        matching: find.text('Search'),
+      );
+      final searchPosition = tester.getTopLeft(searchDestination);
+      await tester.tap(searchDestination);
       await tester.pumpAndSettle();
-      expect(find.byType(SearchScreen), findsOneWidget);
+      final search = find.byType(SearchScreen);
+      expect(search, findsOneWidget);
       expect(find.byType(NavigationRail), findsOneWidget);
       final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
       expect(rail.selectedIndex, 2);
+      expect(tester.getTopLeft(searchDestination), searchPosition);
+      final searchContext = tester.element(search);
+      final searchRoute = ModalRoute.of(searchContext)!;
+      expect(searchRoute.transitionDuration, Duration.zero);
+      expect(searchRoute.reverseTransitionDuration, Duration.zero);
+
+      await tester.tap(searchDestination);
+      await tester.pumpAndSettle();
+      expect(ModalRoute.of(tester.element(search)), same(searchRoute));
+
+      showDialog<void>(
+        context: searchContext,
+        builder: (_) => const AlertDialog(title: Text('Test dialog')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationRail),
+          matching: find.text('Books'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Test dialog'), findsOneWidget);
+      expect(ModalRoute.of(tester.element(search)), same(searchRoute));
+      Navigator.of(searchContext).pop();
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Library').first);
       await tester.pumpAndSettle();
@@ -140,9 +185,14 @@ void main() {
 
       await tester.tap(find.text('Review'));
       await tester.pumpAndSettle();
+      final railWidth = tester.getSize(find.byType(NavigationRail)).width;
       expect(
         tester.getSize(find.widgetWithText(ListTile, 'Due Lessons')).width,
-        AppSpacing.contentMaxWidthWide - 2 * AppSpacing.pagePaddingWide,
+        math.min(
+              AppSpacing.contentMaxWidthWide,
+              tester.view.physicalSize.width - railWidth,
+            ) -
+            2 * AppSpacing.pagePaddingWide,
       );
       await tester.tap(find.text('History'));
       await tester.pumpAndSettle();
@@ -194,6 +244,114 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  testWidgets(
+    'desktop syllabus switches groups and lesson breadcrumbs return to it',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      final time = DateTime(2026);
+      final classItem = StudyClass(
+        id: 'class',
+        name: 'MCS-1',
+        sortOrder: 0,
+        createdAt: time,
+        updatedAt: time,
+      );
+      final subject = Subject(
+        id: 'subject',
+        classId: classItem.id,
+        name: 'Machine Learning',
+        sortOrder: 0,
+        createdAt: time,
+        updatedAt: time,
+      );
+      final groups = [
+        for (final (index, title) in ['Before exam', 'After exam'].indexed)
+          LessonGroup(
+            id: 'group-$index',
+            subjectId: subject.id,
+            name: title,
+            sortOrder: index,
+            createdAt: time,
+            updatedAt: time,
+          ),
+      ];
+      final lessons = [
+        for (final (index, title) in [
+          'Linear Models',
+          'Decision Trees',
+        ].indexed)
+          Lesson(
+            id: 'lesson-$index',
+            subjectId: subject.id,
+            lessonGroupId: groups[index].id,
+            name: title,
+            sortOrder: 0,
+            progressStatus: 'studying',
+            createdAt: time,
+            updatedAt: time,
+          ),
+      ];
+      final db = await _pumpApp(
+        tester,
+        const Size(1440, 900),
+        overrides: [
+          classesProvider.overrideWith((_) => Stream.value([classItem])),
+          classByIdProvider.overrideWith((_, _) => Stream.value(classItem)),
+          subjectGroupsForClassProvider.overrideWith(
+            (_, _) => Stream.value([]),
+          ),
+          subjectsForClassProvider.overrideWith(
+            (_, _) => Stream.value([subject]),
+          ),
+          subjectByIdProvider.overrideWith((_, _) => Stream.value(subject)),
+          lessonGroupsForSubjectProvider.overrideWith(
+            (_, _) => Stream.value(groups),
+          ),
+          lessonsForSubjectProvider.overrideWith(
+            (_, _) => Stream.value(lessons),
+          ),
+          lessonByIdProvider.overrideWith(
+            (_, id) =>
+                Stream.value(lessons.firstWhere((lesson) => lesson.id == id)),
+          ),
+          materialsForLessonProvider.overrideWith((_, _) => Stream.value([])),
+          notesForLessonProvider.overrideWith((_, _) => Stream.value([])),
+          notesForSubjectProvider.overrideWith((_, _) => Stream.value([])),
+        ],
+      );
+      try {
+        await tester.tap(find.text('MCS-1'));
+        await tester.pumpAndSettle();
+        expect(find.text('Open roadmap'), findsOneWidget);
+        await tester.tap(find.text('Machine Learning'));
+        await tester.pumpAndSettle();
+        expect(find.text('Main Syllabus'), findsOneWidget);
+        expect(find.text('Linear Models'), findsOneWidget);
+        expect(find.text('Decision Trees'), findsNothing);
+
+        await tester.tap(find.text('After exam'));
+        await tester.pumpAndSettle();
+        expect(find.text('Linear Models'), findsNothing);
+        await tester.tap(find.text('Decision Trees'));
+        await tester.pumpAndSettle();
+        expect(find.text('Study tools'), findsOneWidget);
+        expect(find.text('Add attachment'), findsOneWidget);
+        tester.view.physicalSize = const Size(1000, 700);
+        await tester.pumpAndSettle();
+        expect(find.byType(NavigationRail), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(TextButton, 'Machine Learning'));
+        await tester.pumpAndSettle();
+        expect(find.text('Decision Trees'), findsOneWidget);
+        expect(find.text('Study tools'), findsNothing);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await _dispose(tester, db);
+        debugDefaultTargetPlatformOverride = null;
+      }
+    },
+  );
 
   testWidgets('mobile AI Chat opens the full-screen page', (tester) async {
     final db = await _pumpApp(tester, const Size(400, 800));

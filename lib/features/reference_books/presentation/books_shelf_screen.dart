@@ -8,6 +8,7 @@ import '../../../core/export/download_document_button.dart';
 import '../services/book_import_service.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/content_container.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/responsive_grid.dart';
 import '../data/book_providers.dart';
@@ -54,16 +55,12 @@ class BooksShelfScreen extends ConsumerWidget {
                   context,
                 ).copyWith(top: AppSpacing.md, bottom: 96),
                 children: [
-                  Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: AppSpacing.contentWidth(context),
-                      ),
-                      child: ResponsiveGrid(
-                        minItemWidth: 300,
-                        children: [for (final b in list) BookCard(book: b)],
-                      ),
+                  ContentContainer(
+                    maxWidth: AppSpacing.contentWidth(context),
+                    padding: EdgeInsets.zero,
+                    child: ResponsiveGrid(
+                      minItemWidth: 300,
+                      children: [for (final b in list) BookCard(book: b)],
                     ),
                   ),
                 ],

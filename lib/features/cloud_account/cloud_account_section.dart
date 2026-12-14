@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/widgets/section_header.dart';
 import '../library_accounts/data/library_accounts_controller.dart';
 import 'cloud_account_provider.dart';
 import 'cloud_api.dart';
@@ -157,7 +156,6 @@ class _CloudAccountSectionState extends ConsumerState<CloudAccountSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(title: 'Private Cloud Account'),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),

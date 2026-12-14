@@ -263,8 +263,6 @@ class _AiSettingsSectionState extends ConsumerState<AiSettingsSection> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('AI Assistant', style: theme.textTheme.titleLarge),
-                const SizedBox(height: 4),
                 Text(
                   'AI helps only when you ask. Study data stays local unless '
                   'you run an AI action.',
@@ -620,6 +618,7 @@ class _AiSettingsSectionState extends ConsumerState<AiSettingsSection> {
                 ),
                 const SizedBox(height: 4),
                 DropdownButtonFormField<int>(
+                  isExpanded: true,
                   initialValue: state.geminiRetryCount,
                   items: [
                     for (
@@ -660,6 +659,7 @@ class _AiSettingsSectionState extends ConsumerState<AiSettingsSection> {
                   Text('Thinking', style: theme.textTheme.titleSmall),
                   const SizedBox(height: 4),
                   DropdownButtonFormField<AiThinkingMode>(
+                    isExpanded: true,
                     initialValue: state.thinkingMode,
                     items: [
                       for (final mode in AiThinkingMode.values)
@@ -689,6 +689,7 @@ class _AiSettingsSectionState extends ConsumerState<AiSettingsSection> {
                 Text('Default Language', style: theme.textTheme.titleSmall),
                 const SizedBox(height: 4),
                 DropdownButtonFormField<AiLanguage>(
+                  isExpanded: true,
                   initialValue: state.language,
                   items: [
                     for (final lang in AiLanguage.values)
